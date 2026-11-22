@@ -298,6 +298,27 @@ export function tokenColour(target: Locator, token: string): Promise<string> {
   }, token);
 }
 
+/** A destructive confirmation's footer (ACC-PANEL-155): Cancel on the left, the destructive button at the right edge, the only one filled in the error colour. */
+export async function expectDangerFooter(
+  dialog: Locator,
+  name: string
+): Promise<Locator> {
+  const danger = dialog.getByRole('button', { name, exact: true });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  const rowBox = (await dialog
+    .locator('.jp-Dialog-footerButtons')
+    .boundingBox())!;
+  const dangerBox = (await danger.boundingBox())!;
+  expect((await cancel.boundingBox())!.x).toBeLessThan(dangerBox.x);
+  expect(
+    Math.abs(dangerBox.x + dangerBox.width - (rowBox.x + rowBox.width))
+  ).toBeLessThanOrEqual(2);
+  const warn = await tokenColour(danger, '--jp-warn-color-normal');
+  await expect(danger).toHaveCSS('background-color', warn);
+  await expect(cancel).not.toHaveCSS('background-color', warn);
+  return danger;
+}
+
 /** The computed font-family of `target`, beside that of a probe at `--jp-code-font-family`, so a test compares against the theme. */
 export function codeFont(
   target: Locator

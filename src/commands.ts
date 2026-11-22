@@ -1,11 +1,12 @@
 import { JupyterFrontEnd } from '@jupyterlab/application';
-import { Dialog, InputDialog, showDialog } from '@jupyterlab/apputils';
+import { InputDialog, showDialog } from '@jupyterlab/apputils';
 import { TranslationBundle } from '@jupyterlab/translation';
 import { deleteIcon, editIcon, newFolderIcon } from '@jupyterlab/ui-components';
 import { UUID } from '@lumino/coreutils';
 import { editFile } from './dialogs/edit_file';
 import { editLink } from './dialogs/edit_link';
 import { editSession } from './dialogs/edit_session';
+import { dangerButtons } from './dialogs/form';
 import { bookmarksIcon, eraserIcon } from './icons';
 import { storeFavicon } from './link/favicon';
 import { toStoredUrl } from './link/link_url';
@@ -186,11 +187,11 @@ export function addCommands(
       const count = countBookmarks(hit.node.children);
       const result = await showDialog({
         title: trans.__('Delete Folder'),
-        body: `Delete the folder "${hit.node.name}" and the ${count} ${count === 1 ? 'bookmark' : 'bookmarks'} in it?`,
-        buttons: [
-          Dialog.cancelButton(),
-          Dialog.warnButton({ label: trans.__('Delete') })
-        ]
+        body:
+          count === 0
+            ? `Delete the empty folder "${hit.node.name}"?`
+            : `Delete the folder "${hit.node.name}" and the ${count} ${count === 1 ? 'bookmark' : 'bookmarks'} in it?`,
+        buttons: dangerButtons(trans.__('Delete'))
       });
       if (result.button.accept) {
         await remove(hit.section, hit.node.id);

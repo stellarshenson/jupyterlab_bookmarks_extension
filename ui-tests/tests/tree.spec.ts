@@ -1,6 +1,7 @@
 import { expect, IJupyterLabPageFixture } from '@jupyterlab/galata';
 import {
   contextMenu,
+  expectDangerFooter,
   mockBookmarks,
   openPanel,
   plusButton,
@@ -294,7 +295,10 @@ test.describe('tree', () => {
     await contextMenu(page, row(page, 'Servers'), 'Delete Folder');
     const dialog = page.locator('.jp-Dialog');
     await expect(dialog).toContainText('2 bookmarks');
-    await dialog.getByRole('button', { name: 'Delete' }).click();
+    const del = await expectDangerFooter(dialog, 'Delete');
+    await expect(del).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
 
     await expect(row(page, 'Servers')).toBeHidden();
     await expect(row(page, 'sleep - tmp')).toBeHidden();
@@ -310,10 +314,28 @@ test.describe('tree', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
 
+    await contextMenu(page, row(page, 'Servers'), 'Delete Folder');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
     for (const name of ['Servers', 'sleep - tmp', 'python3 - tmp']) {
       await expect(row(page, name)).toBeVisible();
     }
     await expect(sectionLabel(page, 'sessions')).toHaveText('SESSIONS');
+  });
+
+  test('delete folder on an empty folder', async ({ page }) => {
+    await contextMenu(page, row(page, 'Nested'), 'Delete Folder');
+    const dialog = page.locator('.jp-Dialog');
+    await expect(dialog.locator('.jp-Dialog-body')).toHaveText(
+      'Delete the empty folder "Nested"?'
+    );
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await expect(row(page, 'Nested')).toBeHidden();
+    await expect(row(page, 'MLflow')).toBeVisible();
   });
 
   test('row context menu removes a bookmark', async ({ page }) => {
@@ -396,15 +418,7 @@ test.describe('clear section', () => {
     await expect(dialog).toContainText(
       `Remove every bookmark and folder from ${label}?`
     );
-    const row = dialog.locator('.jp-Dialog-footerButtons');
-    const clear = dialog.getByRole('button', { name: 'Clear', exact: true });
-    const cancel = dialog.getByRole('button', { name: 'Cancel' });
-    // The destructive action stands at the left edge of the footer's button
-    // row, Cancel to its right.
-    const rowBox = (await row.boundingBox())!;
-    const clearBox = (await clear.boundingBox())!;
-    expect(Math.abs(clearBox.x - rowBox.x)).toBeLessThanOrEqual(2);
-    expect((await cancel.boundingBox())!.x).toBeGreaterThan(clearBox.x);
+    const clear = await expectDangerFooter(dialog, 'Clear');
     await clear.click();
     await expect(dialog).toHaveCount(0);
   };
@@ -485,6 +499,17 @@ test.describe('clear section', () => {
     ).toHaveCount(0);
     await expect(sectionCount(page, 'links')).toHaveText('(0)');
     await expect(clearButton(page, 'Links')).toBeDisabled();
+  });
+
+  test('the Clear confirmation in the dark theme', async ({ page }) => {
+    await page.theme.setDarkTheme();
+    await openPanel(page);
+    await clearButton(page, 'Links').click();
+    const dialog = clearDialog(page);
+    const clear = await expectDangerFooter(dialog, 'Clear');
+    await expect(clear).toBeFocused();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
   });
 });
 

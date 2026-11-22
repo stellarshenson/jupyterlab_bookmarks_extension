@@ -2,6 +2,13 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.27] - 2026-11-22
+
+### Changed
+
+- Every destructive confirmation - Clear in Links, Files, Sessions and Proxy, and Delete Folder - shows Cancel on the left and the destructive button on the right, the only filled button, in the error colour, as the default action
+- Delete Folder on a folder with no bookmarks asks `Delete the empty folder "<name>"?` instead of naming 0 bookmarks
+
 ## [1.0.24] - 2026-11-18
 
 ### Fixed

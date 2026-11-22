@@ -8,6 +8,7 @@ import {
   backendPath,
   closedTabSaved,
   contextMenu,
+  expectDangerFooter,
   holdRequest,
   holdSettingsWrite,
   mockBookmarks,
@@ -396,7 +397,9 @@ test('the Clear control empties the list after the confirmation', async ({
   // Clear removes every row, and the control turns disabled.
   await clear.click();
   dialog = page.locator('.jp-Dialog');
-  await dialog.getByRole('button', { name: 'Clear', exact: true }).click();
+  const danger = await expectDangerFooter(dialog, 'Clear');
+  await expect(danger).toBeFocused();
+  await danger.click();
   await expect(dialog).toHaveCount(0);
   await expect(recentRows(page)).toHaveCount(0);
   await expect(sectionCount(page, 'recent')).toHaveText('(0)');

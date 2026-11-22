@@ -79,3 +79,16 @@ export function editButtons(
     })
   ];
 }
+
+/** Cancel, then the destructive `label`: the only filled button, last, so Enter resolves it. */
+export function dangerButtons(label: string): Dialog.IButton[] {
+  return [
+    Dialog.cancelButton({
+      className: 'jp-BookmarksPanel-dialogButton jp-BookmarksPanel-secondary'
+    }),
+    Dialog.warnButton({
+      label,
+      className: 'jp-BookmarksPanel-dialogButton jp-BookmarksPanel-danger'
+    })
+  ];
+}

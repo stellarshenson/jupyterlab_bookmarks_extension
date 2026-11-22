@@ -11,6 +11,7 @@ import {
 } from '@jupyterlab/ui-components';
 import { Panel, Widget } from '@lumino/widgets';
 import { CommandIds } from '../commands';
+import { dangerButtons } from '../dialogs/form';
 import { openProxyPage } from '../dialogs/open_proxy';
 import { isFileMissing } from '../file/file_status';
 import { bookmarksIcon } from '../icons';
@@ -157,17 +158,7 @@ export class BookmarksPanel extends SidePanel {
             'Remove every bookmark and folder from %1?',
             name
           ),
-      buttons: [
-        Dialog.warnButton({
-          label: this._translation.__('Clear'),
-          className: 'jp-BookmarksPanel-dialogButton jp-BookmarksPanel-danger'
-        }),
-        Dialog.cancelButton({
-          className:
-            'jp-BookmarksPanel-dialogButton jp-BookmarksPanel-secondary'
-        })
-      ],
-      defaultButton: 0
+      buttons: dangerButtons(this._translation.__('Clear'))
     }).launch();
     if (!result.button.accept) {
       return;
