@@ -85,14 +85,16 @@ class StubServer:
 
     With `xsrf` set it also serves a base page that sets the `_xsrf` cookie, and refuses a
     write that does not carry that value in `X-XSRFToken`. `write_status` makes the write route
-    answer that status and save nothing; otherwise the route compares the base with `raw`.
+    answer that status with the body `write_answer` and save nothing; otherwise the route compares
+    the base with `raw`.
     """
 
-    def __init__(self, raw="{}", status=200, xsrf=None, write_status=None):
+    def __init__(self, raw="{}", status=200, xsrf=None, write_status=None, write_answer=b""):
         self.raw = raw
         self.status = status
         self.xsrf = xsrf
         self.write_status = write_status
+        self.write_answer = write_answer
         self.requests = []
         self.xsrf_headers = []
         stub = self
@@ -135,7 +137,11 @@ class StubServer:
                 payload = json.loads(body)
                 if stub.write_status is not None:
                     self.send_response(stub.write_status)
-                elif payload["base"] != stub.raw:
+                    self.send_header("Content-Length", str(len(stub.write_answer)))
+                    self.end_headers()
+                    self.wfile.write(stub.write_answer)
+                    return
+                if payload["base"] != stub.raw:
                     self.send_response(409)
                 else:
                     stub.raw = payload["raw"]
@@ -374,6 +380,15 @@ def test_skill_and_cli_ship_in_the_package():
     assert shared[f".agents/skills/{SKILL}"] == f"share/jupyter/agents/skills/{SKILL}"
 
 
+def test_skill_adds_a_bookmark_only_when_the_owner_asks():
+    """ACC-CLI-157: no agent adds a bookmark unasked, so a removed one stays removed."""
+    root = Path(__file__).resolve().parents[2]
+    skill = root / ".agents" / "skills" / SKILL / "SKILL.md"
+    rules = skill.read_text(encoding="utf-8").split("## Rules", 1)[1].split("\n## ", 1)[0]
+    bullets = [line.lower() for line in rules.splitlines() if line.startswith("- ")]
+    assert any("only" in b and "ask" in b and "removed" in b for b in bullets)
+
+
 DECOY = {"port": 9, "base_url": "/", "token": "decoy", "root_dir": "/decoy"}
 LAB = {"port": 8889, "base_url": "/lab/", "token": "lab", "root_dir": "/srv/lab"}
 
@@ -602,7 +617,7 @@ def test_first_add_starts_from_the_old_file(settings, tmp_path, capsys):
     old.write_text(f"// Bookmarks\n{text}", encoding="utf-8")
 
     for name in ("First", "Second"):
-        code, _out, err = run(capsys, "add", "link", "https://new/", "--name", name)
+        code, _out, err = run(capsys, "add", "link", f"https://new/{name}", "--name", name)
         assert (code, err) == (0, "")
 
     assert [node["name"] for node in bookmarks(settings)["links"]] == ["Old", "First", "Second"]
@@ -623,10 +638,10 @@ def named_lab(tmp_path, monkeypatch, stub):
 def test_parallel_runs_with_a_lab_keep_every_bookmark(tmp_path, monkeypatch, capsys):
     real_merge = cli.merge_node
 
-    def other_run_between_read_and_write(settings, node, section, folder):
+    def other_run_between_read_and_write(settings, node, section, folder, base):
         monkeypatch.setattr(cli, "merge_node", real_merge)
         assert main(["add", "link", "https://example.com/other", "--name", "Other"]) == 0
-        real_merge(settings, node, section, folder)
+        return real_merge(settings, node, section, folder, base)
 
     stub = StubServer()
     with stub:
@@ -708,3 +723,79 @@ def test_a_write_refused_every_time_ends_with_an_error(tmp_path, monkeypatch, ca
     assert (code, out) == (1, "")
     assert "run this command again" in err
     assert [request[0] for request in stub.requests].count("POST") == cli.WRITE_ATTEMPTS
+
+
+def test_a_settings_file_the_lab_cannot_read_ends_the_add(tmp_path, monkeypatch, capsys):
+    """ACC-STORE-158: the route's 422 is final, and its one line names the unchanged file."""
+    message = (
+        "/srv/settings/plugin.jupyterlab-settings cannot be read: it is not JSON5 or the settings "
+        "schema rejects it, so nothing was saved and the file was not changed. Correct the file, "
+        "then try again."
+    )
+    answer = json.dumps({"message": message, "reason": None}).encode()
+    stub = StubServer(write_status=422, write_answer=answer)
+    with stub:
+        named_lab(tmp_path, monkeypatch, stub)
+        code, out, err = run(capsys, "add", "link", "https://example.com/")
+
+    assert (code, out, err) == (1, "", f"{message}\n")
+    assert [request[0] for request in stub.requests].count("POST") == 1
+
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "the lab cannot read its settings file and left it unchanged" in help_text
+
+
+def test_a_second_add_of_the_same_bookmark_writes_nothing(settings, capsys):
+    """ACC-CLI-161: a page, file or session the section holds is not added again; its id is printed."""
+    for argv in (
+        ("add", "link", "https://example.com/page"),
+        ("add", "file", "data/report.csv"),
+        ("add", "session", "python train.py", "--cwd", "/srv/work"),
+    ):
+        code, first, err = run(capsys, *argv)
+        assert (code, err) == (0, "")
+        before = (settings.stat().st_ino, settings.read_text(encoding="utf-8"))
+
+        code, second, err = run(capsys, *argv, "--name", "Again")
+        assert (code, second, err) == (0, first, "")
+        assert (settings.stat().st_ino, settings.read_text(encoding="utf-8")) == before
+
+    value = bookmarks(settings)
+    assert [len(value[section]) for section in ("links", "files", "sessions")] == [1, 1, 1]
+
+
+def test_a_page_stored_relative_to_the_base_url_is_the_page_of_its_path(
+    tmp_path, monkeypatch, capsys
+):
+    """ACC-CLI-161: the panel's `proxy/8765/` in a folder and an added `/user/<name>/proxy/8765/`
+    are one page; another port of the same base URL is another page."""
+    aws = {"kind": "link", "id": "aws", "name": "AWS login", "url": "proxy/8765/"}
+    raw = json.dumps(
+        {
+            "bookmarks": {
+                "version": 1,
+                "links": [{"kind": "folder", "id": "f", "name": "Tools", "children": [aws]}],
+                "files": [],
+                "sessions": [],
+            }
+        }
+    )
+    stub = StubServer(raw)
+    with stub:
+        fake_records(tmp_path, [{"port": stub.port, "base_url": "/user/name/", "token": "t"}])
+        monkeypatch.setenv("JUPYTER_PORT", str(stub.port))
+        code, out, err = run(
+            capsys, "add", "link", "/user/name/proxy/8765/", "--name", "AWS login"
+        )
+        assert (code, out, err) == (0, "aws\n", "")
+        assert "POST" not in [request[0] for request in stub.requests]
+        assert stub.raw == raw
+
+        code, out, err = run(capsys, "add", "link", "/user/name/proxy/9000/")
+        assert (code, err) == (0, "")
+        assert out != "aws\n"
+        assert [node["url"] for node in json.loads(stub.raw)["bookmarks"]["links"][1:]] == [
+            "/user/name/proxy/9000/"
+        ]

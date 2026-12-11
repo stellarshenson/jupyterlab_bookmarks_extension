@@ -182,6 +182,13 @@ The bookmarks panel in the side bar, its side and its three sections
   - log: 2026-11-22T20:24:24Z @kj adversarial review round 1 SHIP (architect, bug-hunter, ux-designer; AST graph; ponytail review 0 findings): 9 MINOR, all ruled immaterial; owner accepted and approved the test token fix (--jp-warn-color-normal), 6 targeted Galata passed, lint 0 warnings (tmp/workflows/acc-panel-155/token-fix.json); reason: records the review outcome on the criterion
   - log: 2026-11-22T20:37:39Z @kj edited test "Galata ui-tests/tests/tree.spec.ts expectDangerFooter, used by confirmClear (Clear in Links, Files, Sessions) and by "delete folder removes its bookmarks after confirmation" (Delete holds the focus, Enter confirms): Cancel left of the destructive button, the destructive button at the footer's right edge with JupyterLab's warn fill --jp-warn-color-normal, Cancel not filled" -> "Galata ui-tests/tests/tree.spec.ts expectDangerFooter, used by confirmClear (Clear in Links, Files, Sessions), by "delete folder removes its bookmarks after confirmation" (Delete holds the focus, Enter confirms) and by a dark-theme case, and Galata recent.spec.ts for the Proxy Clear: Cancel left of the destructive button, the destructive button at the footer's right edge with JupyterLab's warn fill --jp-warn-color-normal and the focus, Cancel not filled; Escape in Delete Folder keeps the folder"; reason: owner chose the review findings: Proxy Clear footer, Delete Folder Escape and a permanent dark-theme test
   - log: 2026-11-22T21:25:01Z @kj review fixes F1-F7 applied (dangerButtons helper, Proxy footer and focus check, dark-theme test, Escape on Delete Folder); whole Galata 190/190 on 1.0.26; confirming adversarial round 2 SHIP, 0 findings (wf_016f844c-1b2)
+- [x] `ACC-PANEL-160-REFRESH-VISIBLE` **Panel re-reads bookmarks when visible** - MEDIUM; when the lab's browser tab becomes visible again, the panel reads the saved bookmarks again and redraws its sections and the tab marks, so a removal in another lab window or a jupyterlab-bookmarks add shows without a page reload; fold state and filter stay
+  - evidence: Jest 3 store.spec.ts tests (re-read on visible, no emit when same, read after queued write) fail with the fix reverted; Galata removed-link 12/12 on 1.0.28, 2 b-fold tests failed on 1.0.27; whole Galata suite 202 passed; make test exit 0; tmp/workflows/def-link-74/refresh/verify-1.json, suite.json
+  - related: DEF-LINK-74-REMOVED-RETURNS
+  - test: Galata removed-link.spec.ts: a second lab page shows the removal once it becomes visible; Jest: the store reads again on visibility
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-11T09:54:51Z @kj added
+  - log: 2026-12-11T10:48:20Z @kj closed
 
 ## Folders and Tree `TREE`
 
@@ -868,6 +875,20 @@ Where bookmarks are kept and what the stored format allows
   - log: 2026-10-31T21:04:44Z @kj closed
   - log: 2026-10-31T21:04:51Z @kj amended text "a bookmark saved by a CLI run, a lab page or the Settings Editor form stays when another of them saves, in any order; a hand edit of bookmarks in the JSON Settings Editor still saves" -> "a bookmark saved by a CLI run, a lab page or the Settings Editor form stays when another saves, in any order; a hand edit of bookmarks in the JSON Settings Editor still saves, except that a value this page read before applies only after a reload or through the panel"; reason: the hand-edit limit changes the criterion
   - log: 2026-10-31T21:26:07Z @kj amended text "a bookmark saved by a CLI run, a lab page or the Settings Editor form stays when another saves, in any order; a hand edit of bookmarks in the JSON Settings Editor still saves, except that a value this page read before applies only after a reload or through the panel" -> "a bookmark saved by a CLI run, a lab page or the Settings Editor form stays when another saves, in any order; a hand edit of bookmarks in the JSON view saves on a current read and is refused with a message on an old read"; reason: review round 1: a hand edit on an old read deleted outside bookmarks
+- [x] `ACC-STORE-158-UNREADABLE-REFUSED` **Write refused on an unreadable file** - HIGH; a panel save or jupyterlab-bookmarks add is refused while the settings file holds text the lab reads as {} (schema-invalid); the file keeps its text; the CLI exits non-zero naming the file; the panel shows an error and keeps its list; a missing or 0-byte file is written as before
+  - evidence: pytest test_refuses_a_write_while_the_file_holds_text_the_settings_api_cannot_answer (4 cases, 422, file unchanged), test_cli test_a_settings_file_the_lab_cannot_read_ends_the_add, Jest store refusal test; all fail with the fix reverted; isolated-lab CLI run: exit 1, file unchanged; make test exit 0; tmp/workflows/def-store-73/verify-1.json
+  - related: DEF-STORE-73-UNREADABLE-WRITE
+  - test: pytest: schema-invalid file plus a write built on {} is refused and the file is unchanged; CLI exit code and message; Jest: the store reports the refusal
+  - test-tags: UNIT
+  - log: 2026-12-11T09:24:36Z @kj added
+  - log: 2026-12-11T09:46:29Z @kj closed
+- [x] `ACC-STORE-159-ATOMIC-WRITE` **Settings written atomically** - HIGH; the extension's settings-write route writes a temporary file in the same folder, flushes it to disk and renames it over the settings file, so a stop during the write leaves the old or the new text, never a part or an empty file
+  - evidence: pytest test_writes_a_temporary_file_in_the_same_folder_and_renames_it and test_a_failed_rename_leaves_the_old_file_and_no_temporary_file pass and fail with the fix reverted; forced OSError at write, fsync and replace keeps the old bytes; tmp/workflows/def-store-73/verify-1.json
+  - related: DEF-STORE-73-UNREADABLE-WRITE
+  - test: pytest: a failed rename leaves the old file byte for byte; a write replaces the file in one rename
+  - test-tags: UNIT
+  - log: 2026-12-11T09:24:37Z @kj added
+  - log: 2026-12-11T09:46:29Z @kj closed
 
 ## Recent Proxy `RECENT`
 
@@ -1161,9 +1182,18 @@ A command line that adds bookmarks to the settings file the panel reads
   - log: 2026-10-28T21:28:26Z @kj added
   - log: 2026-10-28T21:29:00Z @kj amended text "The token is the matched record's own, else JUPYTERHUB_API_TOKEN, JPY_API_TOKEN, JUPYTER_TOKEN in that order; it travels in the Authorization header only, never in the URL, argv or any output; a record without a token sends none; 401 and 403 name the fix" -> "The token is JUPYTERHUB_API_TOKEN or JPY_API_TOKEN first, then the matched record's own, then JUPYTER_TOKEN; it travels in the Authorization header only, never in the URL, argv or any output; a record without a token sends none; 401 and 403 name the fix"
   - log: 2026-10-28T21:53:33Z @kj closed
-- [ ] `ACC-CLI-157-ON-REQUEST` **Shipped skill adds only on request** - MEDIUM; the shipped agent skill tells an agent to add a bookmark only when the owner asks for that bookmark, never as a routine step of another procedure; a bookmark the owner removed stays removed
+- [x] `ACC-CLI-157-ON-REQUEST` **Shipped skill adds only on request** - MEDIUM; the shipped agent skill tells an agent to add a bookmark only when the owner asks for that bookmark, never as a routine step of another procedure; a bookmark the owner removed stays removed
+  - evidence: pytest test_cli.py::test_skill_adds_a_bookmark_only_when_the_owner_asks passes, fails with the rule removed; make test exit 0 (Jest 176, pytest 136, auth gate); tmp/workflows/acc-cli-157/verify-1.json
   - related: DEF-LINK-71-AWS-READDED
   - test: pytest reads the shipped skill and finds the rule
   - test-tags: UNIT
   - log: 2026-12-11T08:34:13Z @kj added
+  - log: 2026-12-11T08:38:34Z @kj closed
+- [x] `ACC-CLI-161-NO-DUPLICATE` **Add skips an existing bookmark** - HIGH; jupyterlab-bookmarks add skips a bookmark whose page, file or session is already in that section, as the panel add does; one page matches whether its URL is stored relative to the lab base URL or as an absolute path; it prints the existing id, exits 0, writes nothing
+  - evidence: pytest test_a_second_add_of_the_same_bookmark_writes_nothing and test_a_page_stored_relative_to_the_base_url_is_the_page_of_its_path fail with the fix reverted; stub lab: 5 adds of /user/konrad.jelen/proxy/8765/ over stored proxy/8765/ print its id, 0 POSTs; make test exit 0 (Jest 177, pytest 145, auth gate); tmp/workflows/def-link-74/dedup/verify-2.json
+  - related: DEF-LINK-74-REMOVED-RETURNS
+  - test: pytest: a second add of the same link, file or session leaves one bookmark and prints its id; a stored proxy/8765/ and an added /user/<name>/proxy/8765/ count as one page
+  - test-tags: UNIT
+  - log: 2026-12-11T09:54:55Z @kj added
+  - log: 2026-12-11T10:11:02Z @kj closed
 

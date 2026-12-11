@@ -35,6 +35,12 @@ async function saveOnBase(
     if (status === 404) {
       Notification.warning(RESTART_WARNING, { autoClose: false });
     }
+    if (status === 422) {
+      // The file holds text the lab cannot read; the message names it and says it is unchanged.
+      Notification.error(`Bookmarks: ${(reason as Error).message}`, {
+        autoClose: false
+      });
+    }
     throw reason;
   }
 }

@@ -61,8 +61,8 @@ class UsageError(Exception):
 
 
 EPILOG = f"""\
-The panel shows a bookmark added here at its next save or after a page reload;
-nothing watches the settings file.
+The panel shows a bookmark added here at its next save, when the lab's browser tab
+becomes visible again, or after a page reload; nothing watches the settings file.
 
 environment:
   JUPYTER_SERVER_URL         the lab's address, as a JupyterLab terminal sets it
@@ -76,11 +76,12 @@ environment:
                              (default: {DEFAULT_SETTINGS_DIR})
 
 exit codes:
-  0  added; the new id is the only line on stdout
+  0  added, or the section already holds that page, file or session and nothing is
+     written; the new or the existing id is the only line on stdout
   1  refused or failed: `jupyter server list` took over {SERVER_LIST_SECONDS} s, no single running
      lab named, the lab answered 401, 403, 404 or 500, the settings kept changing
-     during the add, the settings are not JSON5, or no lab is found on a platform
-     with no file lock
+     during the add, the settings are not JSON5, the lab cannot read its settings
+     file and left it unchanged, or no lab is found on a platform with no file lock
   2  usage: an empty URL, path, command or name, or a malformed --env
 """
 
@@ -184,11 +185,46 @@ def destination(bookmarks: dict, section: str, folder: str | None) -> list:
     return matches[0]["children"]
 
 
-def merge_node(settings: dict, node: dict, section: str, folder: str | None) -> None:
-    """Append `node` to the section or the folder's children; every other key is kept."""
+def bookmarks_in(nodes: list) -> Iterator[dict]:
+    """Every node of `nodes` and of the folders in it."""
+    for node in nodes:
+        if isinstance(node, dict):
+            yield node
+            yield from bookmarks_in(node.get("children") or [])
+
+
+def target(node: dict, base: str) -> tuple | None:
+    """What the panel compares to find a bookmark its section holds (src/classify/bookmark_match.ts):
+    a link's page, a file's path, a session's command and working directory.
+
+    `base` is the lab's base URL path: the panel stores a page under it as `proxy/8765/`, this
+    command as typed, `/user/<name>/proxy/8765/`; both name one page.
+    """
+    kind = node.get("kind")
+    if kind == "link":
+        url = str(node.get("url", ""))
+        return kind, url if urlparse(url).scheme or url.startswith("/") else base + url
+    if kind == "file":
+        return kind, node.get("path")
+    if kind == "session":
+        return kind, node.get("command"), node.get("cwd")
+    return None
+
+
+def merge_node(settings: dict, node: dict, section: str, folder: str | None, base: str) -> str:
+    """Append `node` to the section or the folder's children, every other key kept, and return its id.
+
+    A bookmark of the section that names the same page, file or session is kept instead, as the
+    panel's own add keeps it: its id is returned and `settings` gets no node.
+    """
     bookmarks = bookmarks_setting(settings)
+    wanted = target(node, base)
+    for existing in bookmarks_in(bookmarks[section]):
+        if target(existing, base) == wanted:
+            return existing["id"]
     destination(bookmarks, section, folder).append(node)
     settings["bookmarks"] = bookmarks
+    return node["id"]
 
 
 def parse_env(pairs: list[str]) -> dict[str, str]:
@@ -512,13 +548,20 @@ def api_write(address: str, token: str | None, base: str, text: str) -> bool:
     sending the same POST once more.
     """
     payload = json.dumps({"base": base, "raw": text}).encode("utf-8")
-    status, _body = _api(address, token, WRITE_ROUTE, payload)
+    status, body = _api(address, token, WRITE_ROUTE, payload)
     if status == 403 and token is None:
         xsrf = _xsrf(address)
         if xsrf is not None:
-            status, _body = _api(address, token, WRITE_ROUTE, payload, xsrf)
+            status, body = _api(address, token, WRITE_ROUTE, payload, xsrf)
     if status == 409:
         return False
+    if status == 422:
+        # The route's message names the settings file the lab cannot read and says it is unchanged.
+        try:
+            message = json.loads(body)["message"]
+        except (ValueError, KeyError, TypeError):
+            message = f"The lab at {address} cannot read its settings file, which was not changed."
+        raise Refused(message)
     if status == 404:
         raise Refused(
             f"The lab at {address} has no route to save a bookmark (HTTP 404): its server still "
@@ -531,14 +574,15 @@ def api_write(address: str, token: str | None, base: str, text: str) -> bool:
 
 def add_through_lab(
     address: str, token: str | None, node: dict, section: str, folder: str | None
-) -> None:
-    """Merge `node` into the lab's settings; a write the lab refuses reads and merges again."""
+) -> str:
+    """Merge `node` into the lab's settings and return the id `merge_node` returns; a bookmark the
+    section already holds is not written, and a write the lab refuses reads and merges again."""
     for _attempt in range(WRITE_ATTEMPTS):
         base = api_get(address, token)
         settings = parse_settings(base, f"The settings text the lab at {address} returned")
-        merge_node(settings, node, section, folder)
-        if api_write(address, token, base, settings_text(settings)):
-            return
+        kept = merge_node(settings, node, section, folder, urlparse(address).path + "/")
+        if kept != node["id"] or api_write(address, token, base, settings_text(settings)):
+            return kept
     raise Refused(
         f"The settings in the lab at {address} changed {WRITE_ATTEMPTS} times during this add, "
         "so the bookmark was not saved. Check that nothing writes them in a loop, then run this "
@@ -547,7 +591,8 @@ def add_through_lab(
 
 
 def add(args: argparse.Namespace) -> str:
-    """Add the bookmark the arguments describe and return its new id."""
+    """Add the bookmark the arguments describe and return its new id, or the id of the bookmark
+    the section already holds for that page, file or session."""
     if args.name == "":
         raise UsageError("--name is empty. Pass a name, or leave --name out to use the default.")
 
@@ -591,12 +636,14 @@ def add(args: argparse.Namespace) -> str:
         path = settings_file()
         with settings_lock(path):
             settings = read_settings(path)
-            merge_node(settings, node, section, args.folder)
-            write_settings(path, settings)
+            # With no lab found nothing names a base URL path, so the lab's default `/` is used.
+            kept = merge_node(settings, node, section, args.folder, "/")
+            if kept == node["id"]:
+                write_settings(path, settings)
     else:
         address, token = lab
-        add_through_lab(address, token, node, section, args.folder)
-    return node["id"]
+        kept = add_through_lab(address, token, node, section, args.folder)
+    return kept
 
 
 def _add_common(parser: argparse.ArgumentParser) -> None:

@@ -67,10 +67,27 @@ The bookmarks setting: saving, reloading and the stored shape
   - test-tags: UNIT
   - log: 2026-10-31T21:26:07Z @kj added
   - log: 2026-10-31T21:36:44Z @kj closed
-- [ ] `DEF-STORE-72-ALL-LOST` **Every bookmark lost** - CRITICAL; Links, Files and Sessions bookmarks gone; settings file held only AWS login on 2026-12-10T05:51Z (home auto-sync 343400f) and nothing on 2026-12-11T08:00Z
+- [-] `DEF-STORE-72-ALL-LOST` **Every bookmark lost** - CRITICAL; Links, Files and Sessions bookmarks gone; settings file held only AWS login on 2026-12-10T05:51Z (home auto-sync 343400f) and nothing on 2026-12-11T08:00Z
+  - test-tags: MANUAL
   - repro: unknown; suspects: jupyterlab-bookmarks add link run by agents from 2026-12-02 to 2026-12-11, the panel save, a second lab window
+  - root-cause: 2026-12-11T09:13:00Z @kj likely: the lab answers {} when the file is empty or fails the schema; settings_write_handler.py:54 compares the base with the same masked {} via saved_raw, so an add built on nothing replaces the file; reproduced 30 of 30, byte-identical to 343400f; loss between 2026-12-04T04:10Z and 2026-12-08T21:20Z; what made the file read {} is not known
   - root-cause: 2026-12-11T08:34:10Z @kj cause unknown; the remaining AWS login entry points at a jupyterlab-bookmarks add run that wrote a fresh bookmarks value; the file is 2-space JSON with no comments
   - log: 2026-12-11T08:34:10Z @kj added
+  - log: 2026-12-11T09:13:00Z @kj root-cause overridden; reason: investigation wf_d629e336-5c4
+  - log: 2026-12-11T09:13:00Z @kj no full copy on this machine; remote home_folder.git auto-sync c7f5b4c (2026-12-04 04:36) back to 015bb7f may hold it, needs git fetch approval; tmp/workflows/def-store-loss/synthesis.json
+  - log: 2026-12-11T09:24:42Z @kj rejected: owner 2026-12-11: leave it; home auto-sync history (70 syncs) shows the file held no Files or Sessions bookmark since it was created on 2026-11-04, only AWS login links; the reproduced unreadable-file risk is DEF-STORE-73
+  - log: 2026-12-11T09:26:17Z @kj edited test-tags added "MANUAL"
+- [x] `DEF-STORE-73-UNREADABLE-WRITE` **Write on an unreadable file drops every bookmark** - MAJOR; when the settings file is schema-invalid the lab answers {}; settings_write_handler.py:54 compares the base with the same masked {}, so a jupyterlab-bookmarks add or panel save replaces the file with one bookmark
+  - evidence: ACC-STORE-158-UNREADABLE-REFUSED and ACC-STORE-159-ATOMIC-WRITE closed; isolated-lab CLI add on a schema-invalid file exits 1, file unchanged; review wf_b652bb51-9e6 + wf_ea00780b-bb8 last round SHIP, 0 findings; make test exit 0 (Jest 180, pytest 145)
+  - test-tags: UNIT
+  - related: DEF-STORE-72-ALL-LOST
+  - repro: test lab; settings file with bookmarks plus one extra link property; jupyterlab-bookmarks add link /x --name X; file holds only X
+  - root-cause: 2026-12-11T09:24:36Z @kj saved_raw returns {} for an absent, empty or schema-invalid file, so the compare-and-set cannot tell a masked file from an empty one; the lab's own write truncates in place (settings_utils.py:444)
+  - log: 2026-12-11T09:24:36Z @kj added
+  - log: 2026-12-11T09:24:44Z @kj edited test-tags added "UNIT"
+  - log: 2026-12-11T09:46:29Z @kj fixed in wf_e5c60b68-7cc: settings-write answers 422 on an unreadable file, CLI exits 1 naming the file, store shows the error once, atomic replace; verifier accepted round 1; close after review
+  - log: 2026-12-11T11:22:29Z @kj closed
+  - log: 2026-12-11T11:22:36Z @kj edited evidence "ACC-STORE-158 and ACC-STORE-159 closed; isolated-lab CLI add on a schema-invalid file exits 1, file unchanged; review wf_b652bb51-9e6 + wf_ea00780b-bb8 last round SHIP, 0 findings; make test exit 0 (Jest 180, pytest 145)" -> "ACC-STORE-158-UNREADABLE-REFUSED and ACC-STORE-159-ATOMIC-WRITE closed; isolated-lab CLI add on a schema-invalid file exits 1, file unchanged; review wf_b652bb51-9e6 + wf_ea00780b-bb8 last round SHIP, 0 findings; make test exit 0 (Jest 180, pytest 145)"
 
 ## Galata Suite `SUITE`
 
@@ -476,6 +493,19 @@ Webpage bookmarks: the tab, URL and favicon of a bookmarked page
   - log: 2026-12-11T08:01:52Z @kj added
   - log: 2026-12-11T08:30:33Z @kj closed
   - log: 2026-12-11T08:30:42Z @kj edited test-tags added "MANUAL"
+- [x] `DEF-LINK-74-REMOVED-RETURNS` **Removed link shown again** - MEDIUM; owner: a removed AWS login link comes back and its page tab shows as bookmarked; owner suspects browser local storage; the agents' jupyterlab-bookmarks add (DEF-LINK-71-AWS-READDED) may not be the only cause
+  - evidence: ACC-CLI-161-NO-DUPLICATE and ACC-PANEL-160-REFRESH-VISIBLE closed; Galata removed-link 12/12 on 1.0.28 (2 failed on 1.0.27); whole Galata suite 202 passed; review last round SHIP; make test exit 0
+  - test-tags: FUNCTIONAL
+  - related: DEF-LINK-71-AWS-READDED
+  - repro: reproduce first: remove a Links bookmark of an open page tab, then reload, open a second lab window, reopen the page
+  - root-cause: 2026-12-11T09:54:51Z @kj proven: every return was a new jupyterlab-bookmarks add by agents (new id, CLI node shape; DEF-LINK-71-AWS-READDED); the CLI adds a duplicate of an existing page, and Remove Bookmark removes one copy, so other copies keep the row and the tab mark; an open page reads the bookmarks only when it saves or reloads, so it shows an old list
+  - root-cause: 2026-12-11T09:24:37Z @kj cause unknown; suspects: a second lab window saving its old list, browser state, the Proxy row Add to Links
+  - log: 2026-12-11T09:24:37Z @kj added
+  - log: 2026-12-11T09:24:43Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-11T09:26:17Z @kj amended text "owner: a removed AWS login link comes back and its page tab shows as bookmarked; owner suspects browser local storage; the agents' jupyterlab-bookmarks add (DEF-LINK-71) may not be the only cause" -> "owner: a removed AWS login link comes back and its page tab shows as bookmarked; owner suspects browser local storage; the agents' jupyterlab-bookmarks add (DEF-LINK-71-AWS-READDED) may not be the only cause"
+  - log: 2026-12-11T09:54:51Z @kj root-cause overridden; reason: investigation wf_a9c48f97-809
+  - log: 2026-12-11T11:22:29Z @kj closed
+  - log: 2026-12-11T11:22:37Z @kj edited evidence "ACC-CLI-161 and ACC-PANEL-160 closed; Galata removed-link 12/12 on 1.0.28 (2 failed on 1.0.27); whole Galata suite 202 passed; review wf_b652bb51-9e6 + wf_ea00780b-bb8 last round SHIP; make test exit 0" -> "ACC-CLI-161-NO-DUPLICATE and ACC-PANEL-160-REFRESH-VISIBLE closed; Galata removed-link 12/12 on 1.0.28 (2 failed on 1.0.27); whole Galata suite 202 passed; review last round SHIP; make test exit 0"
 
 ## Accessibility `ARIA`
 
