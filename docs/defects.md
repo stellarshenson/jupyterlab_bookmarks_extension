@@ -67,6 +67,10 @@ The bookmarks setting: saving, reloading and the stored shape
   - test-tags: UNIT
   - log: 2026-10-31T21:26:07Z @kj added
   - log: 2026-10-31T21:36:44Z @kj closed
+- [ ] `DEF-STORE-72-ALL-LOST` **Every bookmark lost** - CRITICAL; Links, Files and Sessions bookmarks gone; settings file held only AWS login on 2026-12-10T05:51Z (home auto-sync 343400f) and nothing on 2026-12-11T08:00Z
+  - repro: unknown; suspects: jupyterlab-bookmarks add link run by agents from 2026-12-02 to 2026-12-11, the panel save, a second lab window
+  - root-cause: 2026-12-11T08:34:10Z @kj cause unknown; the remaining AWS login entry points at a jupyterlab-bookmarks add run that wrote a fresh bookmarks value; the file is 2-space JSON with no comments
+  - log: 2026-12-11T08:34:10Z @kj added
 
 ## Galata Suite `SUITE`
 
@@ -464,6 +468,14 @@ Webpage bookmarks: the tab, URL and favicon of a bookmarked page
   - root-cause: 2026-11-13T08:45:28Z @kj openLink matched the open tab by widget id only, never by the address the tab shows
   - log: 2026-11-13T08:45:28Z @kj added
   - log: 2026-11-13T08:58:13Z @kj closed
+- [x] `DEF-LINK-71-AWS-READDED` **Removed AWS login link comes back** - MINOR; a Links bookmark AWS login, removed in the panel, is in Links again later
+  - test-tags: MANUAL
+  - evidence: grep -rn jupyterlab-bookmarks over ~/.agents/skills/my-aws and my-delaval prints nothing; expiry rules re-send the Open AWS login notification; make test exit 0 (Jest 176/176, pytest 135); review round 2 SHIP, 0 findings; tmp/workflows/def-link-71
+  - repro: remove AWS login in Links; run an AWS login through the my-aws or my-delaval skill; the link is back
+  - root-cause: 2026-12-11T08:01:52Z @kj agents run jupyterlab-bookmarks add link ${JUPYTERHUB_SERVICE_PREFIX}proxy/8765/ --name "AWS login" on every AWS login, as my-aws SKILL.md:38 and my-delaval SKILL.md:20, references/login.md:21 instruct; graph-engine session ran it 2026-12-08T09:56Z, 2026-12-08T21:20Z, 2026-12-09T19:56Z, 2026-12-11T07:57Z; extension code not involved
+  - log: 2026-12-11T08:01:52Z @kj added
+  - log: 2026-12-11T08:30:33Z @kj closed
+  - log: 2026-12-11T08:30:42Z @kj edited test-tags added "MANUAL"
 
 ## Accessibility `ARIA`
 

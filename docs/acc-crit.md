@@ -271,6 +271,7 @@ Folders and bookmarks inside each section: folding, folder actions, moving and r
   - test-tags: FUNCTIONAL
   - log: 2026-10-27T18:16:36Z @kj added
   - log: 2026-10-27T21:24:13Z @kj closed
+  - log: 2026-12-11T08:14:32Z @kj DEF-LINK-71-AWS-READDED: a removed AWS login link came back because the my-aws and my-delaval skills ran jupyterlab-bookmarks add link on every AWS login; skills fixed, extension unchanged
 - [x] `ACC-TREE-82-KEYBOARD` **Keyboard navigation** - MEDIUM; the rows of a section are one Tab stop; Up and Down move the focus between rows; Enter opens a focused bookmark as a click does and folds or unfolds a focused folder
   - evidence: gate run 2026-10-27T21:21Z: Galata tests/tree.spec.ts:278:7 "keyboard opens a bookmark and folds a folder" passed (logs/ui-tests-gate-DEF-STORE-1-RELOAD.log: 50 passed, 0 failed)
   - test: Galata ui-tests/tests/tree.spec.ts "keyboard opens a bookmark and folds a folder" - two file bookmarks, Tab to the Files rows, press ArrowDown and Enter, assert the second file's tab; Enter on a folder row, assert its rows hidden
@@ -1160,4 +1161,9 @@ A command line that adds bookmarks to the settings file the panel reads
   - log: 2026-10-28T21:28:26Z @kj added
   - log: 2026-10-28T21:29:00Z @kj amended text "The token is the matched record's own, else JUPYTERHUB_API_TOKEN, JPY_API_TOKEN, JUPYTER_TOKEN in that order; it travels in the Authorization header only, never in the URL, argv or any output; a record without a token sends none; 401 and 403 name the fix" -> "The token is JUPYTERHUB_API_TOKEN or JPY_API_TOKEN first, then the matched record's own, then JUPYTER_TOKEN; it travels in the Authorization header only, never in the URL, argv or any output; a record without a token sends none; 401 and 403 name the fix"
   - log: 2026-10-28T21:53:33Z @kj closed
+- [ ] `ACC-CLI-157-ON-REQUEST` **Shipped skill adds only on request** - MEDIUM; the shipped agent skill tells an agent to add a bookmark only when the owner asks for that bookmark, never as a routine step of another procedure; a bookmark the owner removed stays removed
+  - related: DEF-LINK-71-AWS-READDED
+  - test: pytest reads the shipped skill and finds the rule
+  - test-tags: UNIT
+  - log: 2026-12-11T08:34:13Z @kj added
 
