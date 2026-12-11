@@ -2,6 +2,19 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.29] - 2026-12-11
+
+### Changed
+
+- `jupyterlab-bookmarks add` skips a page, file or session that its section already holds, prints that bookmark's id and writes nothing; a page stored relative to the lab base URL and the same page given as an absolute path count as one
+- The panel reads the saved bookmarks again when the lab's browser tab becomes visible, so a removal in another lab window or a command-line add shows without a page reload; fold state and filter stay
+- The shipped agent skill adds a bookmark only when the owner asks for it
+
+### Fixed
+
+- A save or a command-line add no longer replaces every bookmark when the settings file holds text the schema rejects: the write is refused, the file stays unchanged, the command line exits 1 naming the file and the panel shows the error once
+- Every save writes the settings file atomically, through a temporary file in the same folder, a flush to disk and one rename
+
 ## [1.0.27] - 2026-11-22
 
 ### Changed
