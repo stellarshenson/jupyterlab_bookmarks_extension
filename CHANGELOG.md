@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.31] - 2026-12-16
+
+### Fixed
+
+- A Proxy row whose favicon read found no icon reads it again each time its app is opened or moves to another page, so a favicon the page gains later shows on the row at once, with no lab page reload
+
 ## [1.0.29] - 2026-12-11
 
 ### Changed
