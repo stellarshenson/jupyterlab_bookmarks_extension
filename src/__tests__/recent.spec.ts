@@ -514,24 +514,41 @@ describe('recent/recent', () => {
       expect(store.entries[0].icon).toBe('data:image/png;base64,AA');
     });
 
-    it('that a read missed is read again only in the next lab page load, also when the row moves to another page', async () => {
-      const values = saved(page('a', 'A'));
-      const first = await started({}, values);
-      await first.store.record(first.store.entries[0], 100000);
+    it('that a read missed is read again at each open in the same lab page load, also when the row moves to another page, and kept once read', async () => {
+      const icons: Record<string, string | undefined> = {};
+      const { store, reads } = await started(icons, saved(page('a', 'A')));
+      await store.record(store.entries[0], 100000);
       await settled();
-      await first.store.record(first.store.entries[0], 100000);
-      await first.store.takeSeen([page('b', 'B')], 1, 100000);
+      await store.takeSeen([page('b', 'B')], 1, 100000);
       await settled();
-      expect(first.reads).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledTimes(2);
+      expect(store.entries[0].icon).toBeUndefined();
 
-      const reloaded = await started(
-        { [page('a').url]: 'data:image/png;base64,AA' },
-        values
-      );
-      await reloaded.store.takeSeen([page('c', 'C')], 2, 100000);
+      icons[page('a').url] = 'data:image/png;base64,AA';
+      await store.record(store.entries[0], 100000);
       await settled();
-      expect(reloaded.reads.mock.calls).toEqual([[page('a').url]]);
-      expect(reloaded.store.entries[0].icon).toBe('data:image/png;base64,AA');
+      expect(reads).toHaveBeenCalledTimes(3);
+      expect(store.entries[0].icon).toBe('data:image/png;base64,AA');
+
+      await store.takeSeen([page('c', 'C')], 2, 100000);
+      await settled();
+      expect(reads.mock.calls).toEqual(Array(3).fill([page('a').url]));
+    });
+
+    it('is read once when the row click and the proxy feed take one open while the read runs', async () => {
+      const { store, reads } = await started({}, saved(page('a', 'A')));
+      let answer: (icon: string) => void = () => undefined;
+      reads.mockImplementationOnce(
+        () => new Promise<string>(resolve => (answer = resolve))
+      );
+      await store.record(store.entries[0], 100000);
+      await store.takeSeen([page('a', 'A')], 1, 100000);
+      await settled();
+      expect(reads).toHaveBeenCalledTimes(1);
+
+      answer('data:image/png;base64,AA');
+      await settled();
+      expect(store.entries[0].icon).toBe('data:image/png;base64,AA');
     });
   });
 });

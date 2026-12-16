@@ -42,7 +42,7 @@ export interface IRecentProxyEntry {
   openedAt: number;
   /** The URL of the page that last named the row; absent, the row's `url`. */
   namedBy?: string;
-  /** The favicon of the page as a data URL, read when the row is added or, while absent, at its next open, at most once per lab page load; absent, the row shows the web icon. */
+  /** The favicon of the page as a data URL, read when the row is added or, while absent, each time its app is opened or moves to another page; absent, the row shows the web icon. */
   icon?: string;
 }
 
@@ -384,7 +384,7 @@ export class RecentProxyStore {
 
   /**
    * Takes `entries` as the list and reads the favicon of each row it adds, and of each listed row of `opened`,
-   * the pages opened or moved to, that has none, once per service in this lab page load; a row with an icon reads none.
+   * the pages opened or moved to, that has none, one read per service at a time; a row with an icon reads none.
    */
   private _take(entries: IRecentProxyEntry[], opened: string[]): void {
     const listed = new Set(this._entries.map(entry => entry.url));
@@ -398,10 +398,13 @@ export class RecentProxyStore {
       ) {
         continue;
       }
-      // An added row counts too, so the merge of its own open does not read it a second time.
+      // An added row counts too, so the merge of its own open does not read it a second time while the read runs.
       this._tried.add(key);
       void this._readIcon(url).then(icon => {
-        if (icon && this._entries.some(entry => entry.url === url)) {
+        if (!icon) {
+          // A read that found no icon does not count: the next open reads again.
+          this._tried.delete(key);
+        } else if (this._entries.some(entry => entry.url === url)) {
           this._entries = this._entries.map(entry =>
             entry.url === url ? { ...entry, icon } : entry
           );
@@ -421,7 +424,7 @@ export class RecentProxyStore {
 
   private _entries: IRecentProxyEntry[] = [];
   private _taken = 0;
-  /** The services whose favicon this lab page load has read. */
+  /** The services whose favicon read runs, or found the icon, in this lab page load. */
   private _tried = new Set<string>();
   private _changed = new Signal<this, void>(this);
   private _removed = new Signal<this, string>(this);

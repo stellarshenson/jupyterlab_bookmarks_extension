@@ -648,4 +648,12 @@ The Proxy section of the panel, its tap and its popup
   - log: 2026-11-06T15:59:28Z @kj review round 7 SHIP; owner ruling 2026-11-06: an undrawable image-typed icon (empty PNG placeholder data:image/png;base64,iVBORw0KGgo=) gets a fallback on load error, no third text rule; workflow wf-img-fallback.js
   - log: 2026-11-06T16:26:36Z @kj fallback on load error applied (patch r7-1): a row icon img that fails to load is replaced by the web icon (Proxy) or link icon (Links); 1.0.17, whole Galata suite 186 passed
   - log: 2026-11-06T16:30:03Z @kj closed
+- [x] `DEF-PROXY-75-NEW-FAVICON` **Proxy row misses a favicon its page gained** - MINOR; Proxy row 'AWS login' shows the web icon while its lab tab shows the page's favicon (owner screenshot 2026-12-16 13:12, lab on 1.0.27, same icon code as 1.0.29); the page gained favicon.svg after its row's one icon read in that lab page load
+  - evidence: _take forgets a read that found no icon; Galata proxy-new-favicon.spec.ts same-load reopen PASSED on 1.0.30, failed on 1.0.27; Jest can-fail 3 tests; whole suite 204 passed; ACC-RECENT-153-ROW-ICON closed; owner checked live
+  - root-cause: 2026-12-16T12:28:58Z @kj RecentProxyStore._take skips a listed row with no icon once its key is in _tried (src/recent/recent.ts:395-402); _tried empties only on a lab page load, as ACC-RECENT-153-ROW-ICON prescribes; Galata same-load reopen fails, after-reload passes
+  - repro: open a proxied page that serves no favicon, add a favicon to the page, open it again; the Proxy row keeps the web icon
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-16T12:13:53Z @kj added
+  - log: 2026-12-16T12:28:58Z @kj amended text "Proxy row 'AWS login' shows the web icon while its lab tab shows the page's favicon (owner screenshot 2026-12-16 13:12, lab on 1.0.29); likely cause: a row without an icon re-reads it at most once per lab page load, so a favicon added later is missed; reproduce first" -> "Proxy row 'AWS login' shows the web icon while its lab tab shows the page's favicon (owner screenshot 2026-12-16 13:12, lab on 1.0.27, same icon code as 1.0.29); the page gained favicon.svg after its row's one icon read in that lab page load"
+  - log: 2026-12-16T13:03:10Z @kj closed
 
