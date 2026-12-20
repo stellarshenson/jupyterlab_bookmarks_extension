@@ -2,6 +2,7 @@ import { expect, IJupyterLabPageFixture } from '@jupyterlab/galata';
 import * as http from 'http';
 import { AddressInfo } from 'net';
 import {
+  backendPath,
   codeFont,
   contextMenu,
   holdRequest,
@@ -39,6 +40,10 @@ const frames = (page: IJupyterLabPageFixture) =>
 
 const rowImage = (page: IJupyterLabPageFixture, name: string) =>
   row(page, name).locator('img.jp-BookmarksPanel-rowIcon');
+
+/** The icon of the lab tab titled `title`, its close button left out. */
+const tabIcon = (page: IJupyterLabPageFixture, title: string) =>
+  page.activity.getTabLocator(title).locator('.lm-TabBar-tabIcon');
 
 // ServerConnection appends a cache-busting query to every request, so requests match on the path.
 const path = (url: string) => new URL(url).pathname;
@@ -381,6 +386,109 @@ test('click opens a lab link in a tab', async ({ page, baseURL, tmpPath }) => {
     /jp-mod-current/
   );
   await expect(frames(page)).toHaveAttribute('src', url);
+});
+
+// DEF-LINK-76-TAB-FAVICON: the tab a row click opens shows the icon of its row.
+test('the tab a click opens shows the favicon of the link', async ({
+  page,
+  baseURL,
+  tmpPath
+}) => {
+  const url = `${baseURL}/files/${tmpPath}/page.html`;
+  await addWebTab(page, url, 'Page');
+  await expect(rowImage(page, 'Page')).toHaveAttribute('src', RED_ICON);
+  await closeTab(page, 'Page');
+
+  await row(page, 'Page').click();
+  await expect(frames(page)).toHaveAttribute('src', url);
+  await expect
+    .poll(() => tabIcon(page, 'Page').innerHTML())
+    .toContain(RED_ICON);
+});
+
+test.describe('a link with no stored favicon', () => {
+  test.use({
+    mockSettings: mockBookmarks({
+      links: [
+        { kind: 'link', id: 'plain', name: 'Plain', url: backendPath('plain') }
+      ]
+    })
+  });
+
+  test('the tab a click opens shows the generic link icon', async ({
+    page,
+    baseURL
+  }) => {
+    await openPanel(page);
+    await row(page, 'Plain').click();
+    await expect(frames(page)).toHaveAttribute(
+      'src',
+      `${baseURL}/${backendPath('plain')}`
+    );
+    await expect(
+      tabIcon(page, 'Plain').locator('svg[data-icon="ui-components:link"]')
+    ).toBeVisible();
+  });
+});
+
+test.describe('a link whose stored favicon is an unencoded SVG', () => {
+  const SVG_ICON =
+    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="100%" height="100%" fill="red"/></svg>';
+
+  test.use({
+    mockSettings: mockBookmarks({
+      links: [
+        {
+          kind: 'link',
+          id: 'vector',
+          name: 'Vector',
+          url: backendPath('vector'),
+          icon: SVG_ICON
+        }
+      ]
+    })
+  });
+
+  test('the tab a click opens draws the stored SVG favicon', async ({
+    page
+  }) => {
+    await openPanel(page);
+    await row(page, 'Vector').click();
+    const image = tabIcon(page, 'Vector').locator('image');
+    await expect(image).toHaveAttribute('href', SVG_ICON);
+    // decode() rejects an image the browser cannot draw.
+    await image.evaluate((element: any) => element.decode());
+  });
+});
+
+test.describe('a link whose stored favicon cannot be drawn', () => {
+  test.use({
+    mockSettings: mockBookmarks({
+      links: [
+        {
+          kind: 'link',
+          id: 'broken',
+          name: 'Broken',
+          url: backendPath('broken'),
+          icon: 'data:image/png;base64,iVBORw0KGgo='
+        }
+      ]
+    })
+  });
+
+  // DEF-LINK-80-TAB-UNDRAWABLE: the tab falls back to the link icon, as the row does.
+  test('the tab a click opens shows the link icon', async ({ page }) => {
+    await openPanel(page);
+    await row(page, 'Broken').click();
+    const icon = tabIcon(page, 'Broken').locator(
+      'svg[data-icon="ui-components:link"]'
+    );
+    await expect(icon).toBeVisible();
+    const { width, height } = (await icon.boundingBox())!;
+    expect(
+      await tabIcon(page, 'Launcher').locator('svg').boundingBox()
+    ).toMatchObject({ width, height });
+  });
 });
 
 test('second click activates the open tab', async ({

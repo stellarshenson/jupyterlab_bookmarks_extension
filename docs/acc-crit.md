@@ -454,6 +454,13 @@ The Links section, the working name Webpages renamed: bookmarks of web tabs, the
   - log: 2026-11-04T14:46:33Z @kj added
   - log: 2026-11-04T16:56:26Z @kj closed
   - log: 2026-11-04T17:59:54Z @kj edited evidence "Galata tests/links.spec.ts 'a tab widget icon fills in when the page serves no favicon' PASSED; logs/panel-batch-close-spec.log: 60 tests, 58 passed, 2 failed" -> "Galata links.spec.ts tab-icon fallback test PASSED; targeted spec 60 of 60, whole Galata suite 167 of 167, 0 failed (logs/panel-batch-close-spec.log, logs/panel-batch-suite.log)"
+- [x] `ACC-LINK-162-TAB-FAVICON` **Opened tab shows the favicon** - MEDIUM; the lab tab a click on a link opens shows the favicon stored in the bookmark; a link with no stored favicon, or one whose stored favicon cannot be drawn, opens with the generic link icon
+  - evidence: Galata links.spec.ts:392 PNG, :452 unencoded SVG, :418 no favicon, :480 undrawable favicon passed; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - test: Galata links.spec.ts - click a link with a stored PNG favicon, one with a stored unencoded SVG favicon and one with none; assert each tab's icon
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-20T10:13:45Z @kj added
+  - log: 2026-12-20T11:17:15Z @kj amended text "the lab tab a click on a link opens shows the favicon stored in the bookmark; a link with no stored favicon opens with the generic link icon" -> "the lab tab a click on a link opens shows the favicon stored in the bookmark; a link with no stored favicon, or one whose stored favicon cannot be drawn, opens with the generic link icon"
+  - log: 2026-12-20T12:06:04Z @kj closed
 
 ## Files `FILE`
 
@@ -1128,6 +1135,18 @@ The mark a bookmarked tab shows in the main-area tab bar
   - test-tags: UNIT, FUNCTIONAL
   - log: 2026-10-28T13:16:22Z @kj added
   - log: 2026-10-28T17:17:32Z @kj closed
+- [x] `ACC-MARK-163-VIEW-FRAGMENT` **Mark stays when the page adds a fragment** - MEDIUM; a tab whose page adds a fragment such as #config to the bookmarked address keeps its mark and the row's open dot, and a click on the row activates it; #/ and #! name another page; an exact match goes first; the tab menu compares the exact address
+  - evidence: Galata tabmark.spec.ts:110 ribbon, dot and menu label, :134 row click passed; Jest bookmark_match.spec.ts 4 passed; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - test: Galata tabmark.spec.ts - open a bookmarked page, add #config with history.replaceState, switch tabs; assert ribbon, dot, one tab after a row click; Jest bookmark_match.spec.ts for #/ routes
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-20T10:13:46Z @kj added
+  - log: 2026-12-20T12:06:04Z @kj closed
+- [x] `ACC-MARK-164-PAGE-LOAD` **Mark comes with the page** - LOW; a web tab whose frame gets its address after the tab opened, such as one restored by a lab reload, shows its mark when the page has loaded, with no wait for the next terminal poll
+  - evidence: Galata tabmark.spec.ts:181 passed with the terminals read failing; a lab reload probe showed the ribbon 6 ms after the page was done; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - test: Galata tabmark.spec.ts - with the terminals route failing, set a bookmarked address on the frame of an open tab; assert the ribbon
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-20T10:13:46Z @kj added
+  - log: 2026-12-20T12:06:05Z @kj closed
 
 ## Repository `REPO`
 

@@ -2,7 +2,7 @@ import { JupyterFrontEnd } from '@jupyterlab/application';
 import { IDocumentManager } from '@jupyterlab/docmanager';
 import { ISignal, Signal } from '@lumino/signaling';
 import { DockPanel } from '@lumino/widgets';
-import { SECTION, tabMatches } from '../classify/bookmark_match';
+import { SECTION, tabPageMatches } from '../classify/bookmark_match';
 import { classifyTab } from '../classify/tab_kind';
 import { findNode } from '../model/tree';
 import { BookmarkStore } from '../model/store';
@@ -36,6 +36,16 @@ export class TabMarks {
       this
     );
     this._snapshot.changed.connect(this._sync, this);
+    // A frame can get its address after its tab was added; `load` does not bubble, and an image fires it too.
+    this._app.shell.node.addEventListener(
+      'load',
+      event => {
+        if (event.target instanceof HTMLIFrameElement) {
+          this._sync();
+        }
+      },
+      true
+    );
     this._onStoreChanged();
   }
 
@@ -77,10 +87,11 @@ export class TabMarks {
         const kind = classifyTab(widget, w =>
           this._docManager.contextForWidget(w)
         );
+        const nodes = kind ? bookmarks[SECTION[kind.kind]] : [];
         const hit = kind
           ? findNode(
-              bookmarks[SECTION[kind.kind]],
-              tabMatches(kind, this._snapshot.terminals, baseUrl)
+              nodes,
+              tabPageMatches(nodes, kind, this._snapshot.terminals, baseUrl)
             )
           : undefined;
         if (hit) {

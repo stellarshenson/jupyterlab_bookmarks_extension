@@ -293,7 +293,7 @@ export class BookmarksPanel extends SidePanel {
         }
         break;
       case 'link':
-        openLink(this._app, node);
+        openLink(this._app, this._store.bookmarks.links, node);
         break;
       case 'file':
         await this._openFile(node.path);

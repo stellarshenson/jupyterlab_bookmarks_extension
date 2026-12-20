@@ -32,6 +32,14 @@ export function withScheme(typed: string): string {
     : typed;
 }
 
+/**
+ * The address without the fragment a page adds for one of its own views, such as `#config`;
+ * a route, `#/` or `#!`, names another page and stays.
+ */
+export function withoutView(url: string): string {
+  return url.replace(/#(?![/!]).*$/, '');
+}
+
 export function isSameOrigin(url: string): boolean {
   return new URL(url).origin === window.location.origin;
 }

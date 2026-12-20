@@ -411,6 +411,28 @@ The ribbon and the panel dot of a bookmarked tab
   - log: 2026-10-28T19:20:19Z @kj added
   - log: 2026-10-28T19:31:21Z @kj fix attempt 1: Galata tabmark.spec.ts 'a bookmarked tab in the down area carries the ribbon and the row dot' failed on 0.7.58 with no data-bookmark on the down tab (logs/ui-tests-review-b2-r1-before-tabmark.log); passed on 0.7.59 (logs/ui-tests-review-b2-r1.log: 36 passed)
   - log: 2026-10-28T21:01:45Z @kj closed
+- [x] `DEF-MARK-77-LOST-RIBBON` **Bookmarked link tab loses its ribbon while open** - MEDIUM; owner: the open AWS login tab, its bookmark unchanged, later lost the bookmark ribbon; likely cause: tabMatches compares the frame's whole address, and the AWS login page adds #config to its address with history.replaceState when its settings view opens; `src/classify/bookmark_match.ts:27`
+  - evidence: real AWS login page, same steps: 1.0.31 loses the ribbon after #config, 1.0.33 keeps it; Galata tabmark.spec.ts:110 failed on 1.0.31, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - root-cause: 2026-12-20T12:15:02Z @kj proven on the real AWS login page: opening its settings view adds #config, the address no longer equals the bookmark, and within one terminal poll 1.0.31 removes ribbon and row dot with no user action; 1.0.33 keeps both
+  - root-cause: 2026-12-20T10:13:46Z @kj tabMatches compares the frame's whole current address; a page that adds a fragment, as the AWS login settings view adds #config, has no match at the next _sync, which deletes the ribbon; reproduced by tabmark.spec.ts and bookmark_match.spec.ts; the owner's loss likely began 2026-12-19 23:50
+  - related: ACC-MARK-96-TAB-MARK - the criterion this violates
+  - related: ACC-MARK-163-VIEW-FRAGMENT - the criterion the fix meets
+  - repro: open the AWS login bookmark (proxy/8765/?profile=delaval-dev), open the page's settings view: the ribbon goes within one 10 s terminal poll; Galata tabmark.spec.ts shows it with a test page
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-20T09:43:26Z @kj added
+  - log: 2026-12-20T10:13:46Z @kj root-cause recorded; reason: reproduced in Jest and Galata on 1.0.31; the owner's own case is inferred from the log
+  - log: 2026-12-20T10:14:16Z @kj edited repro "open the AWS login bookmark (proxy/8765/?profile=delaval-dev), open the page's settings view, switch lab tabs: ribbon gone; not yet reproduced" -> "open the AWS login bookmark (proxy/8765/?profile=delaval-dev), open the page's settings view: the ribbon goes within one 10 s terminal poll; Galata tabmark.spec.ts shows it with a test page"
+  - log: 2026-12-20T12:06:05Z @kj closed
+  - log: 2026-12-20T12:15:02Z @kj root-cause overridden; reason: shown on the real page with both versions
+  - log: 2026-12-20T12:15:02Z @kj edited evidence "tabPageMatches ignores an added view fragment; Galata tabmark.spec.ts:110 failed on 1.0.31, passes on 1.0.33; not run on the owner's AWS login page; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP" -> "real AWS login page, same steps: 1.0.31 loses the ribbon after #config, 1.0.33 keeps it; Galata tabmark.spec.ts:110 failed on 1.0.31, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP"
+- [x] `DEF-MARK-78-LATE-RIBBON` **Ribbon comes late on a restored link tab** - MINOR; a bookmarked web tab that workspace-page:open opened or a lab reload restored has no ribbon and no row dot for up to 10 s; measured 8.6 s on 1.0.31; `src/mark/marks.ts`
+  - evidence: a frame's load redraws the marks; Galata tabmark.spec.ts:181 failed on 1.0.31, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - related: ACC-MARK-164-PAGE-LOAD - the criterion the fix meets
+  - repro: open a bookmarked lab page with workspace-page:open and touch nothing: the ribbon comes with the next terminal poll
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-20T10:13:46Z @kj the frame gets its address after the tab was added; TabMarks._sync runs on tab events, store changes and the terminal poll, not on a frame's load
+  - log: 2026-12-20T10:13:46Z @kj added
+  - log: 2026-12-20T12:06:05Z @kj closed
 
 ## Links `LINK`
 
@@ -506,6 +528,31 @@ Webpage bookmarks: the tab, URL and favicon of a bookmarked page
   - log: 2026-12-11T09:54:51Z @kj root-cause overridden; reason: investigation wf_a9c48f97-809
   - log: 2026-12-11T11:22:29Z @kj closed
   - log: 2026-12-11T11:22:37Z @kj edited evidence "ACC-CLI-161 and ACC-PANEL-160 closed; Galata removed-link 12/12 on 1.0.28 (2 failed on 1.0.27); whole Galata suite 202 passed; review wf_b652bb51-9e6 + wf_ea00780b-bb8 last round SHIP; make test exit 0" -> "ACC-CLI-161-NO-DUPLICATE and ACC-PANEL-160-REFRESH-VISIBLE closed; Galata removed-link 12/12 on 1.0.28 (2 failed on 1.0.27); whole Galata suite 202 passed; review last round SHIP; make test exit 0"
+- [x] `DEF-LINK-76-TAB-FAVICON` **Opened link tab shows the link icon, not the favicon** - MINOR; a click on Links row AWS login opens a lab tab with the generic link icon while the row shows the page's favicon (owner screenshot 2026-12-20 10:41, lab on 1.0.31); cause openLink sets linkIcon on every tab and never reads the bookmark's stored icon; `src/link/open_link.ts:61`
+  - evidence: openLink draws the stored favicon; Galata links.spec.ts:392 failed on 1.0.31, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - related: ACC-LINK-37-OPEN-TAB, ACC-LINK-25-FAVICON - no criterion states the opened tab's icon
+  - related: ACC-LINK-162-TAB-FAVICON - the criterion the fix meets
+  - repro: bookmark a lab page that serves a favicon, close its tab, click the Links row: the new tab shows the link icon
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-20T09:43:26Z @kj openLink sets widget.title.icon = linkIcon for every link; link.icon, the stored favicon, is not used
+  - log: 2026-12-20T09:43:26Z @kj added
+  - log: 2026-12-20T12:06:05Z @kj closed
+- [x] `DEF-LINK-79-DOCUMENT-TAB` **Link click goes to a notebook that embeds the page** - MEDIUM; a click on a Links row activates an open notebook or other document tab whose one iframe shows the page, and the page's own tab does not open; since 1.0.32 also with an added fragment; `src/link/open_link.ts`
+  - evidence: openLink reads the tab's document context; Galata tabmark.spec.ts:157 failed on 1.0.32, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - related: ACC-LINK-19-WEB-TAB, ACC-LINK-37-OPEN-TAB - the criteria this violates
+  - repro: open a document tab holding one iframe of a bookmarked lab page, click the Links row: the document tab is activated
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-20T11:17:14Z @kj openLink calls classifyTab with a context reader that always returns undefined, so a document tab is read as a web tab; marks, tab menu and drop pass the real context
+  - log: 2026-12-20T11:17:14Z @kj added
+  - log: 2026-12-20T12:06:05Z @kj closed
+- [x] `DEF-LINK-80-TAB-UNDRAWABLE` **Opened tab shows a broken picture for an undrawable favicon** - MINOR; on 1.0.32 a link whose stored favicon does not decode, such as data:image/png;base64,iVBORw0KGgo=, opens a tab with the browser's broken-image picture while its row shows the link icon; 1.0.31 showed the link icon; `src/link/open_link.ts`
+  - evidence: openLink sets the link icon on a load error; Galata links.spec.ts:480 failed on 1.0.32, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - related: ACC-LINK-162-TAB-FAVICON, DEF-PROXY-64-BROKEN-ICON - the owner's ruling of 2026-11-06 on load errors
+  - repro: bookmark with that icon, click its Links row, look at the tab icon
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-20T11:17:14Z @kj the tab icon added for DEF-LINK-76-TAB-FAVICON checks the stored text with capIcon only; the rows also replace an image that fails to load (DEF-PROXY-64-BROKEN-ICON)
+  - log: 2026-12-20T11:17:14Z @kj added
+  - log: 2026-12-20T12:06:05Z @kj closed
 
 ## Accessibility `ARIA`
 
@@ -656,4 +703,12 @@ The Proxy section of the panel, its tap and its popup
   - log: 2026-12-16T12:13:53Z @kj added
   - log: 2026-12-16T12:28:58Z @kj amended text "Proxy row 'AWS login' shows the web icon while its lab tab shows the page's favicon (owner screenshot 2026-12-16 13:12, lab on 1.0.29); likely cause: a row without an icon re-reads it at most once per lab page load, so a favicon added later is missed; reproduce first" -> "Proxy row 'AWS login' shows the web icon while its lab tab shows the page's favicon (owner screenshot 2026-12-16 13:12, lab on 1.0.27, same icon code as 1.0.29); the page gained favicon.svg after its row's one icon read in that lab page load"
   - log: 2026-12-16T13:03:10Z @kj closed
+- [x] `DEF-PROXY-81-DOCUMENT-TAB` **Proxy row click goes to a notebook that embeds the page** - MEDIUM; a click on a Proxy row activates an open notebook or other document tab whose one iframe shows the app's page, instead of the page's own tab; same cause as DEF-LINK-79-DOCUMENT-TAB; `src/recent/open_recent.ts:23`
+  - evidence: openRecent reads the tab's document context; Galata recent.spec.ts:284 failed on 1.0.32, passes on 1.0.33; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - related: ACC-RECENT-94-OPEN, DEF-LINK-79-DOCUMENT-TAB
+  - repro: open a document tab holding one iframe of a proxied page, close the page's own tab, click its Proxy row: the document tab is activated
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-20T11:17:14Z @kj openRecent calls classifyTab with a context reader that always returns undefined, so a document tab is read as a web tab
+  - log: 2026-12-20T11:17:14Z @kj added
+  - log: 2026-12-20T12:06:06Z @kj closed
 

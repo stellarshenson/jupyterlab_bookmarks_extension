@@ -1,5 +1,6 @@
 import { expect, IJupyterLabPageFixture } from '@jupyterlab/galata';
 import {
+  backendPath,
   contextMenu,
   mockBookmarks,
   openPanel,
@@ -80,6 +81,132 @@ test('a bookmarked web tab carries the ribbon', async ({ page, tmpPath }) => {
   await contextMenu(page, element, 'Remove Tab from Bookmarks');
   await expect(element).not.toHaveAttribute('data-bookmark');
   await expect.poll(async () => (await tabMark(element)).content).toBe('none');
+});
+
+test.describe('a page that changes its own address', () => {
+  // A page of the real service behind the proxy: the lab page reads the address its frame shows.
+  const PATH = `${backendPath('login')}?profile=demo`;
+
+  test.use({
+    mockSettings: mockBookmarks({
+      links: [{ kind: 'link', id: 'login', name: 'Login', url: PATH }]
+    })
+  });
+
+  /** Waits for the page in its frame and adds #config to its address, as its settings view does. */
+  async function addFragment(page: IJupyterLabPageFixture): Promise<void> {
+    const body = page.frameLocator(`iframe[src$="${PATH}"]`).locator('body');
+    await expect(body).toHaveAttribute('data-done', 'yes');
+    await body.evaluate(() =>
+      history.replaceState(
+        null,
+        '',
+        location.pathname + location.search + '#config'
+      )
+    );
+  }
+
+  // DEF-MARK-77-LOST-RIBBON: the AWS login page adds #config when its settings view opens.
+  test('a bookmarked web tab keeps its ribbon and dot when its page adds a fragment', async ({
+    page
+  }) => {
+    await openPanel(page);
+    const link = row(page, 'Login');
+    const element = page.activity.getTabLocator('Login');
+    await link.click();
+    await expect(link).toHaveClass(/jp-mod-current/);
+    await expect(element).toHaveAttribute('data-bookmark', 'brand');
+
+    await addFragment(page);
+    await page.activity.activateTab('Launcher');
+    // The row loses the tint of the current tab in the same read of the tabs that draws the ribbons.
+    await expect(link).not.toHaveClass(/jp-mod-current/);
+    await expect(element).toHaveAttribute('data-bookmark', 'brand');
+    await expect(link.locator('.jp-BookmarksPanel-rowMark')).toBeVisible();
+
+    // The tab menu compares the exact address, so it offers to add the address with the fragment.
+    await element.click({ button: 'right' });
+    await expect(
+      page.getByRole('menuitem', { name: 'Add Tab to Bookmarks' })
+    ).toBeVisible();
+  });
+
+  test('a row click activates a tab another command opened whose page added a fragment', async ({
+    page,
+    baseURL
+  }) => {
+    await openPanel(page);
+    await page.evaluate(async url => {
+      await (window as any).jupyterapp.commands.execute('server-proxy:open', {
+        url,
+        title: 'Login',
+        newBrowserTab: false,
+        id: 'server-proxy:Login'
+      });
+    }, `${baseURL}/${PATH}`);
+    await addFragment(page);
+    await page.activity.activateTab('Launcher');
+
+    await row(page, 'Login').click();
+    await expect(page.activity.getTabLocator('Login')).toHaveClass(
+      /jp-mod-current/
+    );
+    await expect(page.locator('#jp-main-dock-panel iframe')).toHaveCount(1);
+  });
+
+  test('a row click opens the page while a document tab shows it in a frame', async ({
+    page,
+    baseURL,
+    tmpPath
+  }) => {
+    // A document with the page in one frame, as a notebook whose output embeds it.
+    const path = `${tmpPath}/note.txt`;
+    await page.contents.uploadContent('note', 'text', path);
+    await openFile(page, path);
+    await page.evaluate(url => {
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      (window as any).jupyterapp.shell.currentWidget.node.append(frame);
+    }, `${baseURL}/${PATH}#config`);
+
+    await openPanel(page);
+    await row(page, 'Login').click();
+    await expect(page.activity.getTabLocator('Login')).toHaveClass(
+      /jp-mod-current/
+    );
+    await expect(page.locator('#jp-main-dock-panel iframe')).toHaveCount(2);
+  });
+
+  // DEF-MARK-78-LATE-RIBBON: a tab a lab reload restores gets its address after it was added.
+  test('a bookmarked web tab shows its ribbon when its frame loads the page', async ({
+    page,
+    baseURL
+  }) => {
+    // The terminal poll also redraws the ribbons; with its read failing, only the page's load can.
+    await page.route(
+      '**/jupyterlab-bookmarks-manager-extension/terminals*',
+      route => route.abort()
+    );
+    await openPanel(page);
+    await page.evaluate(async url => {
+      await (window as any).jupyterapp.commands.execute('help:open', {
+        url,
+        text: 'Login'
+      });
+    }, `${baseURL}/files/none.html`);
+    const element = page.activity.getTabLocator('Login');
+    await expect(element).toBeVisible();
+    // The tab's own events redraw the ribbons too; they end before the frame gets the address.
+    await page.waitForTimeout(1500);
+    await expect(element).not.toHaveAttribute('data-bookmark');
+
+    const frame = '#jp-main-dock-panel iframe';
+    await page.locator(frame).evaluate((element: HTMLIFrameElement, url) => {
+      element.src = url;
+    }, `${baseURL}/${PATH}`);
+    await expect(page.frameLocator(frame).locator('#beta')).toBeVisible();
+    await expect(element).toHaveAttribute('data-bookmark', 'brand');
+  });
 });
 
 test('a bookmarked tab in the down area carries the ribbon and the row dot', async ({

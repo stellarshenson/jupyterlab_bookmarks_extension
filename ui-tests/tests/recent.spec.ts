@@ -280,6 +280,45 @@ test('a row reopens its page, moves to the top and offers its menu', async ({
   await expect(rows.nth(1)).toHaveText('Second page');
 });
 
+// DEF-PROXY-81-DOCUMENT-TAB: a document tab is its file, not the page it embeds.
+test('a row click opens the page while a document tab shows it in a frame', async ({
+  page,
+  baseURL,
+  tmpPath
+}) => {
+  await openProxy(page, baseURL, 'Framed page');
+  await openPanel(page);
+  await expect(recentRow(page, 'Framed page')).toBeVisible();
+  await closeTab(page, 'Framed page');
+
+  // A document with the page in one frame, as a notebook whose output embeds it.
+  const path = `${tmpPath}/note.txt`;
+  await page.contents.uploadContent('note', 'text', path);
+  await page.evaluate(
+    async ({ path, url }) => {
+      const widget = await (window as any).jupyterapp.commands.execute(
+        'docmanager:open',
+        { path }
+      );
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      widget.node.append(frame);
+    },
+    { path, url: `${baseURL}/${backendPath('Framed page')}` }
+  );
+  await expect(page.activity.getTabLocator('note.txt')).toHaveClass(
+    /jp-mod-current/
+  );
+
+  await recentRow(page, 'Framed page').click();
+  await expect(page.activity.getTabLocator('Framed page')).toHaveClass(
+    /jp-mod-current/
+  );
+  await expect(page.activity.getTabLocator('note.txt')).not.toHaveClass(
+    /jp-mod-current/
+  );
+});
+
 test('an entry expires with the setting, without a page reload', async ({
   page,
   baseURL

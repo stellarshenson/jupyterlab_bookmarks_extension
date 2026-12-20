@@ -20,7 +20,7 @@ export async function openRecent(
   const open = entry.newBrowserTab
     ? undefined
     : [...app.shell.widgets('main')].find(widget => {
-        const tab = classifyTab(widget, () => undefined);
+        const tab = classifyTab(widget, doc => (doc as any).context);
         if (tab?.kind !== 'link') {
           return false;
         }
