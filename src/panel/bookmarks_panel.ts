@@ -216,7 +216,7 @@ export class BookmarksPanel extends SidePanel {
           void openProxyPage(
             this._app,
             this._recent,
-            this._store.recentProxyTtlDays,
+            this._store,
             this._translation
           );
         } else if (plus) {

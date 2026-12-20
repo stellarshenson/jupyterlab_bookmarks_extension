@@ -124,11 +124,9 @@ test.describe('a page that changes its own address', () => {
     await expect(element).toHaveAttribute('data-bookmark', 'brand');
     await expect(link.locator('.jp-BookmarksPanel-rowMark')).toBeVisible();
 
-    // The tab menu compares the exact address, so it offers to add the address with the fragment.
-    await element.click({ button: 'right' });
-    await expect(
-      page.getByRole('menuitem', { name: 'Add Tab to Bookmarks' })
-    ).toBeVisible();
+    await contextMenu(page, element, 'Remove Tab from Bookmarks');
+    await expect(link).toHaveCount(0);
+    await expect(element).not.toHaveAttribute('data-bookmark');
   });
 
   test('a row click activates a tab another command opened whose page added a fragment', async ({

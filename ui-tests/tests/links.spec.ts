@@ -157,6 +157,8 @@ async function editUrl(
   await dialog.getByLabel('URL').fill(url);
   await dialog.locator('.jp-mod-accept').click();
   await expect(dialog).toHaveCount(0);
+  // The dialog closes before the save ends; until then the row shows and opens the old address.
+  await expect(row(page, name)).toHaveAttribute('title', url);
 }
 
 test('tab menu adds a web tab', async ({ page, baseURL, tmpPath }) => {
@@ -183,6 +185,35 @@ test('added link records the page URL', async ({ page, baseURL, tmpPath }) => {
   );
   expect(shown).toBe(url);
   await expect(row(page, 'Page')).toHaveAttribute('title', shown);
+});
+
+test('added link leaves out the fragment its page added', async ({
+  page,
+  baseURL
+}) => {
+  // A page of the real service behind the proxy: the lab page reads the address its frame shows.
+  const url = `${baseURL}/${backendPath('settings')}`;
+  await page.evaluate(async url => {
+    await (window as any).jupyterapp.commands.execute('server-proxy:open', {
+      url,
+      title: 'Settings page',
+      newBrowserTab: false,
+      id: 'server-proxy:Settings page'
+    });
+  }, url);
+  const body = page
+    .frameLocator('#jp-main-dock-panel iframe')
+    .locator('body[data-done="yes"]');
+  await body.evaluate(() => history.replaceState(null, '', '#config'));
+
+  const tab = page.activity.getTabLocator('Settings page');
+  await contextMenu(page, tab, 'Add Tab to Bookmarks');
+  await openPanel(page);
+  // The Proxy section lists the page too.
+  await expect(
+    section(page, 'links').locator('.jp-BookmarksPanel-row')
+  ).toHaveAttribute('title', url);
+  await expect(tab).toHaveAttribute('data-bookmark', 'brand');
 });
 
 test('bookmarked web tab offers remove', async ({ page, baseURL, tmpPath }) => {

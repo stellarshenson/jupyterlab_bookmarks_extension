@@ -449,22 +449,30 @@ test.describe('row hover', () => {
       'Add Tab to Bookmarks'
     );
 
+    // The panel redraws its rows after the add, and a row a redraw took out of the page has no
+    // computed colour, so each read waits for the row that is in the page.
+    const fill = await tokenColour(page.locator('body'), '--jp-layout-color3');
     const other = row(page, 'A');
     await other.hover();
-    expect(
-      await other.evaluate(node => getComputedStyle(node).backgroundColor)
-    ).toBe(await tokenColour(other, '--jp-layout-color3'));
+    await expect(other).toHaveCSS('background-color', fill);
 
     const current = row(page, 'Page');
     await expect(current).toHaveClass(/jp-mod-current/);
-    const tint = await current.evaluate(
-      node => getComputedStyle(node).backgroundColor
-    );
+    let tint = '';
+    await expect
+      .poll(async () => {
+        tint = await current.evaluate(
+          node => getComputedStyle(node).backgroundColor
+        );
+        return tint;
+      })
+      .not.toBe('');
     await current.hover();
-    expect(
-      await current.evaluate(node => getComputedStyle(node).backgroundColor)
-    ).toBe(tint);
-    expect(tint).not.toBe(await tokenColour(current, '--jp-layout-color3'));
+    await expect(current.and(page.locator(':hover'))).toHaveCSS(
+      'background-color',
+      tint
+    );
+    expect(tint).not.toBe(fill);
   });
 });
 

@@ -1,6 +1,7 @@
 import { JupyterFrontEnd } from '@jupyterlab/application';
 import { IStateDB } from '@jupyterlab/statedb';
 import { BookmarkStore } from '../model/store';
+import { Node } from '../model/types';
 import { followFrameLoads, followProxyOpens } from '../recent/proxy_feed';
 import { IHeldOpen, RecentProxyStore } from '../recent/recent';
 import { requestAPI } from '../request';
@@ -18,6 +19,7 @@ describe('recent/proxy_feed', () => {
   let send: (event: { schema_id: string }) => void;
   let reads: jest.Mock;
   let values: Map<string, unknown>;
+  let links: Node[];
 
   const app = {
     serviceManager: {
@@ -31,7 +33,12 @@ describe('recent/proxy_feed', () => {
       }
     }
   } as unknown as JupyterFrontEnd;
-  const bookmarkStore = { recentProxyTtlDays: 100000 } as BookmarkStore;
+  const bookmarkStore = {
+    recentProxyTtlDays: 100000,
+    get bookmarks() {
+      return { links };
+    }
+  } as BookmarkStore;
 
   const started = async (): Promise<RecentProxyStore> => {
     const state = {
@@ -92,6 +99,7 @@ describe('recent/proxy_feed', () => {
   beforeEach(() => {
     values = new Map();
     held = [];
+    links = [];
     (requestAPI as jest.Mock).mockImplementation(async () => held);
     reads = jest.fn(async (url: string) => ({
       ok: true,
@@ -298,6 +306,43 @@ describe('recent/proxy_feed', () => {
     ).toEqual([[ROW_URL, 'Read title', `${BASE}proxy/1/b`]]);
   });
 
+  /** A Links bookmark of `url`, an address relative to the lab. */
+  const link = (url: string): Node => ({
+    kind: 'link',
+    id: url,
+    name: '',
+    url
+  });
+
+  it('adds no row for a page a bookmark holds, reads no title of it, and keeps its open out after the bookmark is gone', async () => {
+    const recent = await started();
+    links = [link('proxy/1/a')];
+    held = [heldOpen('a/sub?x=1', 5), heldOpen('a?x=1', 6)];
+    send({ schema_id: SCHEMA });
+    await settled();
+    expect(recent.entries).toEqual([]);
+    expect(recent.taken).toBe(6);
+    expect(reads).not.toHaveBeenCalled();
+
+    links = [];
+    send({ schema_id: SCHEMA });
+    await settled();
+    expect(recent.entries).toEqual([]);
+  });
+
+  it('keeps the name of a listed row for a held page of its port, and takes the other opens of that read', async () => {
+    const recent = await startedWithRow();
+    links = [link('proxy/1/b')];
+    held = [heldOpen('c', 5, 2), heldOpen('b', 6)];
+    send({ schema_id: SCHEMA });
+    await settled();
+    expect(recent.entries.map(({ url, title }) => [url, title])).toEqual([
+      [`${BASE}proxy/2/c`, 'Read title'],
+      [ROW_URL, 'Typed']
+    ]);
+    expect(recent.taken).toBe(6);
+  });
+
   /** Fires `load` on a frame in the lab page that shows `href`; a null `title` is a cross-origin page. */
   const loadFrame = (href: string, title: string | null): void => {
     const frame = document.createElement('iframe');
@@ -334,6 +379,16 @@ describe('recent/proxy_feed', () => {
         namedBy: `${BASE}proxy/1/b`
       })
     ]);
+  });
+
+  it('renames nothing when a frame loads a page a bookmark holds', async () => {
+    const recent = await startedWithRow();
+    followFrameLoads(recent, bookmarkStore, BASE);
+    links = [link('proxy/1/b')];
+    const before = recent.entries;
+    loadFrame(`${BASE}proxy/1/b/sub?x=1#top`, 'Beta');
+    await settled();
+    expect(recent.entries).toBe(before);
   });
 
   it('changes nothing for a frame of an unlisted port or a cross-origin frame', async () => {

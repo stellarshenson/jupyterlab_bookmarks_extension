@@ -4,10 +4,10 @@ import { TranslationBundle } from '@jupyterlab/translation';
 import { LabIcon } from '@jupyterlab/ui-components';
 import { UUID } from '@lumino/coreutils';
 import { Widget } from '@lumino/widgets';
-import { SECTION, tabMatches } from './classify/bookmark_match';
+import { SECTION, tabPageMatches } from './classify/bookmark_match';
 import { TabKind } from './classify/tab_kind';
 import { storeFavicon } from './link/favicon';
-import { toStoredUrl } from './link/link_url';
+import { toStoredUrl, withoutView } from './link/link_url';
 import { fileName, sessionName } from './model/names';
 import { BookmarkStore } from './model/store';
 import { addNode, findNode } from './model/tree';
@@ -34,7 +34,6 @@ export async function addTabBookmark(
   const { baseUrl } = app.serviceManager.serverSettings;
   // Add records the terminal as it runs now, not as the snapshot last saw it.
   const terminals = kind.kind === 'terminal' ? await snapshot.refresh() : [];
-  const test = tabMatches(kind, terminals, baseUrl);
   let node: Node;
   if (kind.kind === 'file') {
     node = {
@@ -48,7 +47,7 @@ export async function addTabBookmark(
       kind: 'link',
       id: UUID.uuid4(),
       name: widget.title.label,
-      url: toStoredUrl(kind.url, baseUrl)
+      url: toStoredUrl(withoutView(kind.url), baseUrl)
     };
   } else {
     const entry = terminals.find(t => t.name === kind.name);
@@ -76,7 +75,9 @@ export async function addTabBookmark(
     };
   }
   await store.update(SECTION[kind.kind], nodes =>
-    findNode(nodes, test) ? nodes : addNode(nodes, node, folderId)
+    findNode(nodes, tabPageMatches(nodes, kind, terminals, baseUrl))
+      ? nodes
+      : addNode(nodes, node, folderId)
   );
   if (node.kind === 'link') {
     await storeFavicon(

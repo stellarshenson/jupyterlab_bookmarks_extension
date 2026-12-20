@@ -1,6 +1,8 @@
 import { JupyterFrontEnd } from '@jupyterlab/application';
 import { MainAreaWidget } from '@jupyterlab/apputils';
 import { TranslationBundle } from '@jupyterlab/translation';
+import { linkHolds } from '../classify/bookmark_match';
+import { BookmarkStore } from '../model/store';
 import {
   IPageRead,
   listedUrl,
@@ -14,13 +16,14 @@ import { editButtons, formBody, showEditDialog, textInput } from './form';
 
 /**
  * The Open Proxy Page dialog. Open records the page, so a page on a closed port
- * has a row too, and runs `server-proxy:open`. The Name field follows the
- * service name of the entered port and path until the user types a name.
+ * has a row too, unless a Links bookmark holds it, and runs `server-proxy:open`.
+ * The Name field follows the service name of the entered port and path until the
+ * user types a name.
  */
 export async function openProxyPage(
   app: JupyterFrontEnd,
   recent: RecentProxyStore,
-  ttlDays: number,
+  store: BookmarkStore,
   trans: TranslationBundle
 ): Promise<void> {
   const settings = app.serviceManager.serverSettings;
@@ -114,11 +117,14 @@ export async function openProxyPage(
   const id = `server-proxy:${listed}`;
   // The lab on its own port is not listed, as in the tap's first rule.
   // shortcut: the page's port stands for the lab's, so a lab behind a port map or a hub still gets a row for its real port; upgrade if the server reports its port.
-  if (port.valueAsNumber !== Number(new URL(settings.baseUrl).port)) {
+  if (
+    port.valueAsNumber !== Number(new URL(settings.baseUrl).port) &&
+    !linkHolds(store.bookmarks.links, listed, settings.baseUrl)
+  ) {
     // Not awaited: `window.open` below needs the click's user activation.
     void recent.record(
       { url: listed, title, newBrowserTab: newTab.checked, id },
-      ttlDays
+      store.recentProxyTtlDays
     );
   }
   await app.commands.execute(SERVER_PROXY_OPEN, {

@@ -193,6 +193,13 @@ The shared Galata test server, its fixtures and the parallel workers
   - test-tags: E2E
   - log: 2026-11-13T07:36:54Z @kj added
   - log: 2026-11-13T07:50:17Z @kj closed
+- [x] `DEF-SUITE-82-ROW-REDRAW` **Two tests act on a row before it is redrawn** - MINOR; under high machine load links.spec.ts:669 gets no browser tab and panel.spec.ts:425 reads an empty colour; 8 and 8 of 16 repeats failed on 1.0.33 and 1.0.34 together; likely cause: the test uses the row before the save has redrawn it
+  - evidence: both tests now wait for the redrawn row; 16 of 16 repeats passed at a load of 166 falling to 83, against 16 of 32 failed before; both pass in the full suite on 1.0.35
+  - root-cause: 2026-12-20T17:12:55Z @kj both tests act too early: editUrl returned before the settings save had redrawn the row, so the click opened the old address in a lab tab; the hover test read the style of a row the panel had just replaced
+  - repro: at a load above 100 on 64 processors: playwright test links panel -g 'click opens a remote link in a browser tab|takes one fill above the band' --repeat-each=8
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-20T14:10:43Z @kj added
+  - log: 2026-12-20T17:24:48Z @kj closed
 
 ## Files `FILE`
 

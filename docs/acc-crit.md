@@ -324,13 +324,17 @@ The Links section, the working name Webpages renamed: bookmarks of web tabs, the
   - test-tags: FUNCTIONAL
   - log: 2026-10-27T18:16:36Z @kj added
   - log: 2026-10-27T21:24:13Z @kj closed
-- [x] `ACC-LINK-21-URL` **Recorded URL** - HIGH; a new link's URL is the address the tab's iframe shows
-  - evidence: gate run 2026-10-27T21:21Z: Galata tests/links.spec.ts:137:5 "added link records the page URL" passed; Jest src/**tests**/tab_kind.spec.ts "link records the address the frame shows, its src when unreadable" passed (logs/ui-tests-gate-DEF-STORE-1-RELOAD.log: 50 passed, 0 failed; logs/make-test-gate-DEF-STORE-1-RELOAD.log: Jest 24 passed, pytest 15 passed)
-  - test: Galata ui-tests/tests/links.spec.ts "added link records the page URL" - add the tab, assert the row tooltip equals the iframe address; Jest `src/__tests__/tab_kind.spec.ts` "link records the address the frame shows, its src when unreadable" - frame location differs from src, assert location; location throws, assert src
+- [x] `ACC-LINK-21-URL` **Recorded URL** - HIGH; a new link's URL is the address the tab's iframe shows, without an added fragment such as #config; a #/ or #! route stays
+  - evidence: links.spec.ts:190 'added link leaves out the fragment its page added' failed on 1.0.33 and passes in the full suite on 1.0.35; Jest 212 passed; review round 3 SHIP
+  - test: Galata links.spec.ts "added link records the page URL" - row tooltip equals the iframe address; "added link leaves out the fragment its page added" - tooltip without #config; Jest tab_kind.spec.ts "link records the address the frame shows, its src when unreadable"
   - test-tags: UNIT, FUNCTIONAL
   - log: 2026-10-27T18:16:36Z @kj added
   - log: 2026-10-27T20:21:38Z @kj edited test "Galata ui-tests/tests/links.spec.ts "added link records the page URL" - add the tab, assert the row tooltip equals the iframe address" -> "Galata ui-tests/tests/links.spec.ts "added link records the page URL" - add the tab, assert the row tooltip equals the iframe address; Jest `src/__tests__/tab_kind.spec.ts` "link records the address the frame shows, its src when unreadable" - frame location differs from src, assert location; location throws, assert src"; test-tags "FUNCTIONAL" -> "UNIT, FUNCTIONAL"
   - log: 2026-10-27T21:24:13Z @kj closed
+  - log: 2026-12-20T12:18:59Z @kj reopened: owner 2026-12-20, asked whether the tab menu keeps comparing the exact address: strip #; evidence retired: gate run 2026-10-27T21:21Z: Galata tests/links.spec.ts:137:5 "added link records the page URL" passed; Jest src/**tests**/tab_kind.spec.ts "link records the address the frame shows, its src when unreadable" passed (logs/ui-tests-gate-DEF-STORE-1-RELOAD.log: 50 passed, 0 failed; logs/make-test-gate-DEF-STORE-1-RELOAD.log: Jest 24 passed, pytest 15 passed)
+  - log: 2026-12-20T12:19:00Z @kj amended text "a new link's URL is the address the tab's iframe shows" -> "a new link's URL is the address the tab's iframe shows, without an added fragment such as #config; a #/ or #! route stays"
+  - log: 2026-12-20T17:24:47Z @kj closed
+  - log: 2026-12-20T17:24:58Z @kj edited test "Galata ui-tests/tests/links.spec.ts "added link records the page URL" - add the tab, assert the row tooltip equals the iframe address; Jest `src/__tests__/tab_kind.spec.ts` "link records the address the frame shows, its src when unreadable" - frame location differs from src, assert location; location throws, assert src" -> "Galata links.spec.ts "added link records the page URL" - row tooltip equals the iframe address; "added link leaves out the fragment its page added" - tooltip without #config; Jest tab_kind.spec.ts "link records the address the frame shows, its src when unreadable""
 - [x] `ACC-LINK-22-MENU-LABEL` **Remove label on a bookmarked web tab** - HIGH; the context menu of a web tab whose URL is bookmarked reads Remove Tab from Bookmarks
   - evidence: gate run 2026-10-27T21:21Z: Galata tests/links.spec.ts:147:5 "bookmarked web tab offers remove" passed (logs/ui-tests-gate-DEF-STORE-1-RELOAD.log: 50 passed, 0 failed)
   - test: Galata ui-tests/tests/links.spec.ts "bookmarked web tab offers remove" - add the tab, right-click it again, assert the item label
@@ -909,6 +913,7 @@ The Proxy section, named Recent Proxy until 0.7.82: pages opened through the lab
   - related: ACC-PANEL-3-SECTIONS
   - overridden-by: ACC-RECENT-106-NAME
   - overridden-by: ACC-RECENT-109-ANY-OPEN
+  - overridden-by: ACC-RECENT-165-BOOKMARKED-OUT
   - test: Galata ui-tests/tests/recent.spec.ts - run server-proxy:open on a proxy URL, assert a row with its title; reload, assert it stays; bookmark the URL, assert the row stays
   - test-tags: FUNCTIONAL
   - log: 2026-10-28T13:07:45Z @kj added; reason: the section's content rule names the command that defines a proxy page
@@ -953,6 +958,7 @@ The Proxy section, named Recent Proxy until 0.7.82: pages opened through the lab
   - evidence: Real panel with real backend: server-proxy:open, proxy-launcher:open, URL, launcher cards, /proxy/absolute/, localhost, 127.0.0.1 each gave 1 row; subresources added none; 54/54 at root, also base URL and token lab. Galata recent.spec.ts:296 passed
   - related: ACC-RECENT-93-SECTION - names server-proxy:open as the source today
   - overrides: ACC-RECENT-93-SECTION - the source of the list only: the proxy itself, not the command server-proxy:open; the rest stands
+  - overridden-by: ACC-RECENT-165-BOOKMARKED-OUT
   - test: Galata - open a local page by server-proxy:open, by proxy-launcher:open and by its URL in a browser tab; assert one row each; assert its images and fetches add none
   - test-tags: FUNCTIONAL
   - log: 2026-10-30T13:36:28Z @kj added
@@ -1062,6 +1068,7 @@ The Proxy section, named Recent Proxy until 0.7.82: pages opened through the lab
   - test-tags: UNIT, FUNCTIONAL
   - log: 2026-11-06T08:55:56Z @kj added
   - log: 2026-11-06T11:10:25Z @kj closed: closed: met: one row per proxied port, renamed by the latest page
+  - log: 2026-12-20T12:21:59Z @kj owner 2026-12-20 confirms: a page opened with many params or subpages is listed once, not several times
 - [x] `ACC-RECENT-150-TAB-LABEL` **Reopened tab named by its page** - MEDIUM; a lab tab opened from a Proxy row carries the name of the page it opens, not the name a later page of the app gave the row; such a tab opens labelled Proxy :<port><path> and takes the page's name when the page loads, so a lab reload never shows the name of the page the user left
   - evidence: Galata recent.spec.ts 'pages of one port share one row': the reopened tab starts with the address label or alpha, ends alpha, and a lab reload shows no beta tab; whole Galata suite 186 passed, 0 failed, 0 flaky on 1.0.17; make test Jest 174, pytest 135; review round 8 SHIP
   - related: ACC-RECENT-149-PORT-ROW
@@ -1101,6 +1108,18 @@ The Proxy section, named Recent Proxy until 0.7.82: pages opened through the lab
   - log: 2026-12-16T12:44:40Z @kj owner checked live on 1.0.30: opening AWS login updated its Proxy row icon in the panel without a reload
   - log: 2026-12-16T12:44:48Z @kj edited test "Galata: open a proxied page that serves a link rel icon, assert the row img is that favicon; open one that serves none, assert the row shows the tab's web icon" -> "Galata: a page serving a link rel icon gives the row that favicon; a page serving none gives the tab's web icon; that page then gains a favicon and a reopen in the same lab page load shows it on the row"
   - log: 2026-12-16T13:03:10Z @kj closed
+- [x] `ACC-RECENT-165-BOOKMARKED-OUT` **Opens of a bookmarked page stay out of Proxy** - HIGH; while a Links bookmark holds a proxied page, opening that page or a page below it, with any parameters, adds no row to the Proxy section and renames none; another page of the same port is listed as before; a row listed before the bookmark was made stays
+  - evidence: recent.spec.ts:858 failed on 1.0.34 and passes in the full suite on 1.0.35; 20 address cases in Jest bookmark_match.spec.ts and 3 in proxy_feed.spec.ts pass; review round 3 SHIP
+  - overrides: ACC-RECENT-93-SECTION - only the part that lists a page a Links bookmark holds
+  - overrides: ACC-RECENT-109-ANY-OPEN - only for a page a Links bookmark holds, or a page below it
+  - related: ACC-RECENT-149-PORT-ROW
+  - related: DEF-PROXY-57-CAPTURE - the owner ruling of 2026-11-04 to list bookmarked pages, withdrawn 2026-12-20
+  - test: Galata: bookmark alpha; open alpha, alpha?x=1 and alpha/sub by row, popup and URL; assert no Proxy row; open beta on that port, assert one row
+  - test-tags: UNIT, FUNCTIONAL
+  - log: 2026-12-20T12:21:57Z @kj added
+  - log: 2026-12-20T12:21:59Z @kj owner 2026-12-20: a page already bookmarked in Links must not be added to Proxy when opened with other params or subpages
+  - log: 2026-12-20T17:24:47Z @kj closed
+  - log: 2026-12-20T19:25:59Z @kj owner's ruling 2026-12-20: a bookmark covers its page and the pages below it, not the whole port; a link followed to an uncovered page adds no row, a page reached by redirect is listed
 
 ## Tab Marks `MARK`
 
@@ -1135,12 +1154,17 @@ The mark a bookmarked tab shows in the main-area tab bar
   - test-tags: UNIT, FUNCTIONAL
   - log: 2026-10-28T13:16:22Z @kj added
   - log: 2026-10-28T17:17:32Z @kj closed
-- [x] `ACC-MARK-163-VIEW-FRAGMENT` **Mark stays when the page adds a fragment** - MEDIUM; a tab whose page adds a fragment such as #config to the bookmarked address keeps its mark and the row's open dot, and a click on the row activates it; #/ and #! name another page; an exact match goes first; the tab menu compares the exact address
-  - evidence: Galata tabmark.spec.ts:110 ribbon, dot and menu label, :134 row click passed; Jest bookmark_match.spec.ts 4 passed; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
-  - test: Galata tabmark.spec.ts - open a bookmarked page, add #config with history.replaceState, switch tabs; assert ribbon, dot, one tab after a row click; Jest bookmark_match.spec.ts for #/ routes
+- [x] `ACC-MARK-163-VIEW-FRAGMENT` **Mark stays when the page adds a fragment** - MEDIUM; a tab whose page adds a fragment such as #config to the bookmarked address keeps its mark and the row's open dot; a click on the row activates it; its menu removes that bookmark only; #/ and #! name another page; an exact match goes first
+  - evidence: tabmark.spec.ts:110 failed on 1.0.33 and passes on 1.0.35, Remove in the tab menu included; Jest bookmark_match.spec.ts covers #/ routes and page beside page#x; review round 3 SHIP
+  - test: Galata tabmark.spec.ts - open a bookmarked page, add #config with history.replaceState, switch tabs; assert ribbon, dot, one tab after a row click, Remove in the tab menu and the row gone after it; Jest bookmark_match.spec.ts for #/ routes and for page and page#x both bookmarked
   - test-tags: UNIT, FUNCTIONAL
   - log: 2026-12-20T10:13:46Z @kj added
   - log: 2026-12-20T12:06:04Z @kj closed
+  - log: 2026-12-20T12:18:58Z @kj reopened: owner 2026-12-20, asked whether the tab menu keeps comparing the exact address: strip #; evidence retired: Galata tabmark.spec.ts:110 ribbon, dot and menu label, :134 row click passed; Jest bookmark_match.spec.ts 4 passed; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
+  - log: 2026-12-20T12:18:59Z @kj edited test "Galata tabmark.spec.ts - open a bookmarked page, add #config with history.replaceState, switch tabs; assert ribbon, dot, one tab after a row click; Jest bookmark_match.spec.ts for #/ routes" -> "Galata tabmark.spec.ts - open a bookmarked page, add #config with history.replaceState, switch tabs; assert ribbon, dot, one tab after a row click, Remove in the tab menu and the row gone after it; Jest bookmark_match.spec.ts for #/ routes and for page and page#x both bookmarked"
+  - log: 2026-12-20T12:19:07Z @kj amended text "a tab whose page adds a fragment such as #config to the bookmarked address keeps its mark and the row's open dot, and a click on the row activates it; #/ and #! name another page; an exact match goes first; the tab menu compares the exact address" -> "a tab whose page adds a fragment such as #config to the bookmarked address keeps its mark and the row's open dot; a click on the row activates it; its menu removes that bookmark only; #/ and #! name another page; an exact match goes first"
+  - log: 2026-12-20T12:21:59Z @kj owner 2026-12-20 confirms: strip simple # anchor navigation only
+  - log: 2026-12-20T17:24:47Z @kj closed
 - [x] `ACC-MARK-164-PAGE-LOAD` **Mark comes with the page** - LOW; a web tab whose frame gets its address after the tab opened, such as one restored by a lab reload, shows its mark when the page has loaded, with no wait for the next terminal poll
   - evidence: Galata tabmark.spec.ts:181 passed with the terminals read failing; a lab reload probe showed the ribbon 6 ms after the page was done; whole Galata suite 213 passed, 0 failed on 1.0.33; review round 2 SHIP
   - test: Galata tabmark.spec.ts - with the terminals route failing, set a bookmarked address on the frame of an open tab; assert the ribbon

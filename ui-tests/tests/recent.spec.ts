@@ -174,7 +174,7 @@ test('a proxy page is listed with its title and survives a reload', async ({
   await expect(sectionLabel(page, 'recent')).toHaveText('Proxy');
   await expect(recentRow(page, 'Proxy page')).toBeVisible();
 
-  // A page a link bookmarks stays listed: the Proxy section lists every open.
+  // A row listed before its page was bookmarked stays.
   await plusMenu(page, 'Links', 'New Bookmark...');
   const dialog = page.locator('.jp-Dialog');
   await dialog.getByLabel('Name').fill('Proxy page');
@@ -838,6 +838,72 @@ test.describe('a page the proxy saw', () => {
     await reloadLab(page);
     await expect(alphaFrame).toHaveAttribute('data-done', 'yes');
     await expect(page.activity.getTabLocator('beta')).toHaveCount(0);
+  });
+
+  test.describe('held by a Links bookmark', () => {
+    test.use({
+      mockSettings: mockBookmarks({
+        links: [
+          {
+            kind: 'link',
+            id: 'alpha',
+            name: 'Alpha link',
+            url: backendPath('alpha')
+          }
+        ]
+      })
+    });
+
+    // ACC-RECENT-165-BOOKMARKED-OUT
+    test('an open of the page or of a page below it adds no row and renames none', async ({
+      page,
+      baseURL
+    }) => {
+      const alpha = backendPath('alpha');
+      const opened = (path: string) =>
+        expect(
+          page.frameLocator(`iframe[src$="${path}"]`).locator('body')
+        ).toHaveAttribute('data-done', 'yes');
+      const openLinksRow = async () => {
+        await section(page, 'links').locator('.jp-BookmarksPanel-row').click();
+        await opened(alpha);
+      };
+      await openPanel(page);
+      await openLinksRow();
+
+      await page.getByRole('button', { name: 'Open Proxy Page' }).click();
+      const dialog = page.locator('.jp-Dialog');
+      await dialog.getByLabel('Port').fill(BACKEND_PORT);
+      await dialog.getByLabel('Path').fill('/alpha?x=1');
+      await dialog.getByLabel('Path').blur();
+      await dialog.getByRole('button', { name: 'Open', exact: true }).click();
+      await opened(`proxy/${BACKEND_PORT}/alpha?x=1`);
+
+      let tab = await openByUrl(page, baseURL, `${alpha}sub`);
+      await tab.close();
+
+      // Another page of the port. The server handles the opens in order, so a row of an earlier one would show
+      // by now; pages of one port share a row, which keeps the address of the first, so the address tells them apart.
+      tab = await openByUrl(page, baseURL, backendPath('beta'));
+      await tab.close();
+      await expect(rowTitles(page)).toHaveText(['beta']);
+      const row = section(page, 'recent').locator('[data-id]');
+      await expect(row).toHaveAttribute(
+        'data-id',
+        `${baseURL}/${backendPath('beta')}`
+      );
+
+      // A new load of the held page, in the frame of a lab tab, leaves the name of the listed row.
+      await closeTab(page, 'Alpha link');
+      await openLinksRow();
+      tab = await openByUrl(
+        page,
+        baseURL,
+        backendPath('Other', BACKEND_PORT_2)
+      );
+      await tab.close();
+      await expect(rowTitles(page)).toHaveText(['Other', 'beta']);
+    });
   });
 
   test('a row shows the favicon of its page, else the web icon of its lab tab', async ({

@@ -2,7 +2,7 @@ import { JupyterFrontEnd } from '@jupyterlab/application';
 import { IDocumentManager } from '@jupyterlab/docmanager';
 import { TranslationBundle } from '@jupyterlab/translation';
 import { Widget } from '@lumino/widgets';
-import { SECTION, tabMatches } from './classify/bookmark_match';
+import { SECTION, tabPageMatches } from './classify/bookmark_match';
 import { classifyTab, TabKind } from './classify/tab_kind';
 import { CommandIds, NO_ARGS } from './commands';
 import { bookmarksIcon } from './icons';
@@ -52,6 +52,15 @@ export function addTabMenu(
     }
   });
 
+  /** The test for the bookmark whose ribbon the tab shows. */
+  const recorded = (kind: TabKind) =>
+    tabPageMatches(
+      store.bookmarks[SECTION[kind.kind]],
+      kind,
+      snapshot.terminals,
+      baseUrl
+    );
+
   // Execute performs the verb the label showed: Add never removes.
   let remove = false;
 
@@ -64,7 +73,7 @@ export function addTabMenu(
         !!target &&
         !!findNode(
           store.bookmarks[SECTION[target.kind.kind]],
-          tabMatches(target.kind, snapshot.terminals, baseUrl)
+          recorded(target.kind)
         );
       return remove ? 'Remove Tab from Bookmarks' : 'Add Tab to Bookmarks';
     },
@@ -76,8 +85,10 @@ export function addTabMenu(
       }
       const { widget, kind } = target;
       if (remove) {
+        // Made here, not on the fresh read of the update: where another page has removed `page#x`, it would take `page`.
+        const test = recorded(kind);
         await store.update(SECTION[kind.kind], nodes =>
-          removeNodes(nodes, tabMatches(kind, snapshot.terminals, baseUrl))
+          removeNodes(nodes, test)
         );
         return;
       }

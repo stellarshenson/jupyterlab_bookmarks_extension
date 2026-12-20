@@ -1,4 +1,5 @@
 import { JupyterFrontEnd } from '@jupyterlab/application';
+import { linkHolds } from '../classify/bookmark_match';
 import { BookmarkStore } from '../model/store';
 import { requestAPI } from '../request';
 import {
@@ -21,7 +22,8 @@ const PROXY_OPEN_SCHEMA =
  * reads the server's list after the load, on each event that says it changed,
  * and when the lab page shows again, because a hidden page can lose its event
  * socket. A removal adds a read, and every open that read or an earlier one
- * answers stays out of the list, with the watermark past it.
+ * answers stays out of the list, with the watermark past it. So does an open of a
+ * page a Links bookmark holds.
  */
 export function followProxyOpens(
   app: JupyterFrontEnd,
@@ -53,10 +55,18 @@ export function followProxyOpens(
 
   const take = async (): Promise<void> => {
     const held = await requestAPI<IHeldOpen[]>('proxy-opens', serverSettings);
-    const opens = opensAfter(held, recent.taken);
-    if (opens.length === 0) {
+    const newer = opensAfter(held, recent.taken);
+    if (newer.length === 0) {
       return;
     }
+    const opens = newer.filter(
+      open =>
+        !linkHolds(
+          store.bookmarks.links,
+          new URL(open.url, baseUrl).href,
+          baseUrl
+        )
+    );
     // The page that names each row, as it stands after the earlier opens of this read.
     const namedBy = new Map(
       recent.entries.map(entry => [
@@ -90,7 +100,7 @@ export function followProxyOpens(
         listed.add(key);
         return true;
       }),
-      opens[opens.length - 1].openedAt,
+      newer[newer.length - 1].openedAt,
       store.recentProxyTtlDays
     );
   };
@@ -127,7 +137,8 @@ export function followProxyOpens(
 /**
  * Renames a listed row when a lab tab's page moves to another page of its service: a link
  * followed inside the app fires `load` on its frame in the lab page, while a frame the app
- * embeds fires its `load` inside the app's own page. Never adds a row.
+ * embeds fires its `load` inside the app's own page. A page a Links bookmark holds renames none.
+ * Never adds a row.
  */
 export function followFrameLoads(
   recent: RecentProxyStore,
@@ -151,7 +162,10 @@ export function followFrameLoads(
         return;
       }
       const key = proxyKey(url, baseUrl);
-      if (recent.entries.some(entry => proxyKey(entry.url, baseUrl) === key)) {
+      if (
+        recent.entries.some(entry => proxyKey(entry.url, baseUrl) === key) &&
+        !linkHolds(store.bookmarks.links, url, baseUrl)
+      ) {
         void recent.takeSeen(
           [
             {
