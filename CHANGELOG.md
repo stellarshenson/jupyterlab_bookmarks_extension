@@ -2,6 +2,20 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.36] - 2026-12-20
+
+### Changed
+
+- The tab menu treats a page that added a simple fragment such as `#config` to its address as the bookmarked page: it offers Remove Tab from Bookmarks and removes that bookmark only, and Add Tab to Bookmarks stores the address without the fragment; `#/` and `#!` routes stay separate pages
+- Opening a page a Links bookmark holds, or a page below it, with any parameters, adds no row to the Proxy section and renames none, also from the Open Proxy Page dialog
+
+### Fixed
+
+- The lab tab a click on a link opens shows the bookmark's favicon, and the generic link icon when the bookmark has none or its favicon cannot be drawn
+- The ribbon of a bookmarked tab and the dot of its row stay when the page adds a fragment to its address, and a click on the row goes to that tab
+- A bookmarked web tab restored by a lab reload shows its ribbon as soon as its page has loaded, instead of up to 10 seconds later
+- A click on a Links or Proxy row opens the page's own tab, no longer a notebook whose output shows the same page
+
 ## [1.0.31] - 2026-12-16
 
 ### Fixed
