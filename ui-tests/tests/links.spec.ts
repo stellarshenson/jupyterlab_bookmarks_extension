@@ -13,6 +13,7 @@ import {
   row,
   section,
   sectionLabel,
+  tabMark,
   test
 } from './helpers';
 
@@ -417,6 +418,10 @@ test('click opens a lab link in a tab', async ({ page, baseURL, tmpPath }) => {
     /jp-mod-current/
   );
   await expect(frames(page)).toHaveAttribute('src', url);
+
+  // The page does not take the keyboard focus, so a lab shortcut still works.
+  await page.keyboard.press('Control+b');
+  await expect.poll(() => page.sidebar.isOpen('left')).toBe(false);
 });
 
 // DEF-LINK-76-TAB-FAVICON: the tab a row click opens shows the icon of its row.
@@ -435,6 +440,44 @@ test('the tab a click opens shows the favicon of the link', async ({
   await expect
     .poll(() => tabIcon(page, 'Page').innerHTML())
     .toContain(RED_ICON);
+});
+
+// DEF-LINK-84-RELOAD-PAGE: Reload Page belongs to jupyterlab_vscode_icons_extension, which offers it on a page
+// tab that has no icon when the shell adds it.
+test('Reload Page reloads the page of the tab a click opens', async ({
+  page,
+  baseURL,
+  tmpPath
+}) => {
+  const url = `${baseURL}/files/${tmpPath}/page.html`;
+  await addWebTab(page, url, 'Page');
+  await expect(rowImage(page, 'Page')).toHaveAttribute('src', RED_ICON);
+  await closeTab(page, 'Page');
+  await row(page, 'Page').click();
+  await expect(frames(page)).toHaveAttribute('src', url);
+  const body = page
+    .frameLocator('#jp-main-dock-panel iframe')
+    .locator('body', { hasText: 'Page' });
+  await body.evaluate(() => ((window as any).marker = true));
+  await page.evaluate(() => ((window as any).marker = true));
+
+  const tab = page.activity.getTabLocator('Page');
+  await tab.click({ button: 'right' });
+  const item = page.locator(
+    '.lm-Menu-item[data-command="jupyterlab_vscode_icons_extension:reload-page"]'
+  );
+  await expect(item).toBeVisible();
+  await expect(item).not.toHaveClass(/lm-mod-disabled/);
+  await item.click();
+
+  await expect
+    .poll(() => body.evaluate(() => (window as any).marker))
+    .toBeUndefined();
+  expect(await page.evaluate(() => (window as any).marker)).toBe(true);
+  await expect(tab.locator('.lm-TabBar-tabLabel')).toHaveText('Page');
+  expect(await tabIcon(page, 'Page').innerHTML()).toContain(RED_ICON);
+  await expect(tab).toHaveAttribute('data-bookmark', 'brand');
+  expect((await tabMark(tab)).content).not.toBe('none');
 });
 
 test.describe('a link with no stored favicon', () => {

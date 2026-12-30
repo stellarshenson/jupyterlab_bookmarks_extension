@@ -465,6 +465,15 @@ The Links section, the working name Webpages renamed: bookmarks of web tabs, the
   - log: 2026-12-20T10:13:45Z @kj added
   - log: 2026-12-20T11:17:15Z @kj amended text "the lab tab a click on a link opens shows the favicon stored in the bookmark; a link with no stored favicon opens with the generic link icon" -> "the lab tab a click on a link opens shows the favicon stored in the bookmark; a link with no stored favicon, or one whose stored favicon cannot be drawn, opens with the generic link icon"
   - log: 2026-12-20T12:06:04Z @kj closed
+- [x] `ACC-LINK-166-RELOAD-PAGE` **Reload Page on a tab opened from Links** - MEDIUM; With jupyterlab_vscode_icons_extension installed, a tab opened by a click on a Links row shows Reload Page in its right-click menu; choosing it reloads the page in that tab, not the lab; the tab keeps its icon, label and ribbon
+  - evidence: links.spec.ts 'Reload Page reloads the page of the tab a click opens' passed; verifier: Reload Page visible and enabled on 4 of 4 tabs, choosing it reloads the page, not the lab; final gate 1.0.43 Galata 220 of 220
+  - test: click a Links row of a page on the lab's origin, right-click its tab, choose Reload Page: the page loads again, the lab page does not
+  - test-tags: FUNCTIONAL
+  - mechanism: 2026-12-30T06:59:19Z @kj openLink adds the tab to the shell without an icon and sets the icon after; jupyterlab_vscode_icons_extension records a page tab it sees without an icon when the shell adds it, and offers Reload Page on it from then on
+  - log: 2026-12-30T04:55:33Z @kj added
+  - log: 2026-12-30T06:18:09Z @kj mechanism updated "2026-12-30T04:55:33Z @kj openLink adds the IFrame itself to the shell, so the iframe is a direct child of the tab's widget, the shape the icons extension accepts on a tab with an icon" -> "openLink makes a plain iframe the content node of the tab's MainAreaWidget, so the iframe is a direct child of the tab's widget; jupyterlab_vscode_icons_extension offers Reload Page on that shape even when the tab has an icon"
+  - log: 2026-12-30T06:59:19Z @kj mechanism updated "2026-12-30T06:18:09Z @kj openLink makes a plain iframe the content node of the tab's MainAreaWidget, so the iframe is a direct child of the tab's widget; jupyterlab_vscode_icons_extension offers Reload Page on that shape even when the tab has an icon" -> "openLink adds the tab to the shell without an icon and sets the icon after; jupyterlab_vscode_icons_extension records a page tab it sees without an icon when the shell adds it, and offers Reload Page on it from then on"
+  - log: 2026-12-30T13:55:11Z @kj closed
 
 ## Files `FILE`
 
@@ -1120,6 +1129,14 @@ The Proxy section, named Recent Proxy until 0.7.82: pages opened through the lab
   - log: 2026-12-20T12:21:59Z @kj owner 2026-12-20: a page already bookmarked in Links must not be added to Proxy when opened with other params or subpages
   - log: 2026-12-20T17:24:47Z @kj closed
   - log: 2026-12-20T19:25:59Z @kj owner's ruling 2026-12-20: a bookmark covers its page and the pages below it, not the whole port; a link followed to an uncovered page adds no row, a page reached by redirect is listed
+- [x] `ACC-RECENT-167-REFRESH-KEEPS` **A refresh keeps the last Proxy change** - MEDIUM; after Clear Proxy or Remove from Proxy, and after its tab is closed, a browser refresh at once shows the list and the tabs as they were before the refresh
+  - evidence: recent.spec.ts 'on the real workspace' four tests pass; verifier: 40 of 40 refresh or close, 40 of 40 with 3 s at 'Leave site?', 5 of 5 reset and rename kept; final gate 1.0.43 Galata 220 of 220
+  - mechanism: 2026-12-30T11:52:03Z @kj on beforeunload, when a Proxy row was removed or a tab was closed at most 1000 ms before, the extension sends JupyterLab's own workspace save, with keepalive up to 64 KiB; no other state change counts, so a workspace reset or rename holds
+  - mechanism: 2026-12-30T08:05:07Z @kj on pagehide, when the last workspace state change is at most 1000 ms old, the extension sends JupyterLab's own workspace save at once with keepalive; workspace-ui:open cancels it, so a workspace reset or rename holds
+  - test: open a proxy page, clear the list, close the tab, refresh at once: no row, no tab
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-30T07:09:08Z @kj added
+  - log: 2026-12-30T13:55:11Z @kj closed
 
 ## Tab Marks `MARK`
 

@@ -67,8 +67,13 @@ export function openLink(
   const widget = new MainAreaWidget({ content });
   widget.id = id;
   widget.title.label = link.name;
+  widget.title.closable = true;
+  // Added without an icon: jupyterlab_vscode_icons_extension offers Reload Page on a page tab it sees without one (DEF-LINK-84-RELOAD-PAGE).
+  app.shell.add(widget, 'main');
   const icon = capIcon(link.icon);
-  widget.title.icon = icon ? imageIcon(id, icon) : linkIcon;
+  widget.title.icon = (icon ? imageIcon(id, icon) : linkIcon).bindprops({
+    stylesheet: 'mainAreaTab'
+  });
   if (icon) {
     // A favicon that cannot be drawn gives way to the link icon, as in the row (DEF-PROXY-64-BROKEN-ICON).
     const image = new Image();
@@ -78,8 +83,6 @@ export function openLink(
     };
     image.src = icon;
   }
-  widget.title.closable = true;
-  app.shell.add(widget, 'main');
 }
 
 /** A tab icon that draws the image data URL `src`. */

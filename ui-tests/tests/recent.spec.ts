@@ -423,6 +423,10 @@ test('the Clear control empties the list after the confirmation', async ({
   const clear = page.getByRole('button', { name: 'Clear Proxy' });
   await expect(clear).toBeEnabled();
   await expect(sectionCount(page, 'recent')).toHaveText('(2)');
+  // The keys that restore the two open tabs are saved, so the closed tabs have saved keys to remove.
+  await workspaceSaved(page, data =>
+    ['one', 'two'].every(n => `server-proxy:server-proxy:Clear ${n}` in data)
+  );
 
   // Cancel changes nothing.
   await clear.click();
@@ -456,6 +460,10 @@ test('the Clear control empties the list after the confirmation', async ({
   await workspaceSaved(
     page,
     data => data[TAKEN_KEY] >= beforeOpen && savedRows(data).length === 0
+  );
+  await workspaceSaved(
+    page,
+    data => !Object.keys(data).some(key => key.startsWith('server-proxy:'))
   );
   await reloadLab(page);
   await openPanel(page);
@@ -1193,5 +1201,184 @@ test.describe('a page the proxy saw', () => {
         recentRow(page, 'While closed').locator('.jp-BookmarksPanel-rowTime')
       ).toHaveText('1m ago');
     });
+  });
+});
+
+// The server's real workspace in place of Galata's mock, because a page that is left sends its save to the server.
+test.describe('on the real workspace', () => {
+  test.use({ mockState: false, autoGoto: false });
+
+  let found: { metadata: { id: string } } | undefined;
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.unroute('**/lab/api/workspaces/*');
+    const all = await page.request.get(`${baseURL}/lab/api/workspaces`);
+    found = (await all.json()).workspaces.values.find(
+      (workspace: typeof found) => workspace?.metadata.id === 'default'
+    );
+    // A watermark of now, so the lab takes only this test's opens.
+    const put = await page.request.put(
+      `${baseURL}/lab/api/workspaces/default`,
+      {
+        data: {
+          data: { [TAKEN_KEY]: Date.now() },
+          metadata: { id: 'default' }
+        }
+      }
+    );
+    expect(put.ok()).toBe(true);
+    await page.goto();
+  });
+
+  test.afterEach(async ({ page, baseURL }) => {
+    // Offline, so the page saves nothing after the workspace is put back; page.request still reaches the server.
+    await page.context().setOffline(true);
+    const url = `${baseURL}/lab/api/workspaces/default`;
+    const back = found
+      ? await page.request.put(url, { data: found })
+      : await page.request.delete(url);
+    expect(back.ok()).toBe(true);
+  });
+
+  // DEF-PROXY-86-FAST-REFRESH
+  test('a refresh right after Clear Proxy and the tabs close brings back no row and no tab', async ({
+    page,
+    baseURL
+  }) => {
+    await openProxy(page, baseURL, 'Kept one');
+    await openProxy(page, baseURL, 'Kept two', BACKEND_PORT_2);
+    await openPanel(page);
+    await workspaceSaved(
+      page,
+      data =>
+        savedRows(data).length === 2 &&
+        ['one', 'two'].every(n => `server-proxy:server-proxy:Kept ${n}` in data)
+    );
+    await page.getByRole('button', { name: 'Clear Proxy' }).click();
+    await page
+      .locator('.jp-Dialog')
+      .getByRole('button', { name: 'Clear', exact: true })
+      .click();
+    await expect(recentRows(page)).toHaveCount(0);
+    await closeTab(page, 'Kept one');
+    await closeTab(page, 'Kept two');
+
+    const loaded = page.waitForEvent('domcontentloaded');
+    await page.evaluate(() => location.reload()).catch(() => undefined);
+    await loaded;
+    // The saved state itself, so the check cannot run before the rows and tabs return.
+    const saved = await page.request.get(
+      `${baseURL}/lab/api/workspaces/default`
+    );
+    const { data } = await saved.json();
+    expect(
+      Object.keys(data).filter(key => key.startsWith('server-proxy:'))
+    ).toEqual([]);
+    expect(savedRows(data)).toEqual([]);
+  });
+
+  test('Reset Workspace right after a state change keeps the reset', async ({
+    page,
+    baseURL
+  }) => {
+    await openProxy(page, baseURL, 'Reset one');
+    await openProxy(page, baseURL, 'Reset two', BACKEND_PORT_2);
+    await workspaceSaved(page, data =>
+      ['one', 'two'].every(n => `server-proxy:server-proxy:Reset ${n}` in data)
+    );
+    await page.evaluate(() => {
+      void (window as any).jupyterapp.commands.execute('workspace-ui:reset');
+    });
+    const reset = page
+      .locator('.jp-Dialog')
+      .getByRole('button', { name: 'Reset', exact: true });
+    await expect(reset).toBeVisible();
+
+    const loaded = page.waitForEvent('domcontentloaded');
+    // In one step, so the layout's state change is still recent when the page is left.
+    await reset.evaluate((button: HTMLElement) => {
+      (window as any).jupyterapp.shell.collapseLeft();
+      button.click();
+    });
+    await loaded;
+    // The lab opens the Launcher only after a restore that brought back no tab.
+    const tabs = page.locator('#jp-main-dock-panel .lm-TabBar-tabLabel');
+    await tabs.first().waitFor();
+    await expect(tabs).toHaveText(['Launcher']);
+  });
+
+  // As the Workspace Manager panel renames the open workspace: no workspace-ui:open.
+  test('a rename that goes to the new workspace by its address leaves the old one removed', async ({
+    page,
+    baseURL
+  }) => {
+    const api = `${baseURL}/lab/api/workspaces`;
+    const ids = async () =>
+      (await (await page.request.get(api)).json()).workspaces.ids;
+    try {
+      await page.goto('workspaces/rename-old');
+      await openProxy(page, baseURL, 'Rename one');
+      await expect.poll(ids).toContain('rename-old');
+
+      const loaded = page.waitForEvent('domcontentloaded');
+      await page
+        .evaluate(async () => {
+          const { serviceManager, shell } = (window as any).jupyterapp;
+          const { workspaces } = serviceManager;
+          // The panel saves the layout too, so that state change is still recent when the page is left.
+          shell.collapseLeft();
+          const saved = await workspaces.fetch('rename-old');
+          saved.metadata.id = 'rename-new';
+          await workspaces.save('rename-new', saved);
+          await workspaces.remove('rename-old');
+          location.href = location.href.replace('rename-old', 'rename-new');
+        })
+        .catch(() => undefined);
+      await loaded;
+      expect(await ids()).toContain('rename-new');
+      expect(await ids()).not.toContain('rename-old');
+    } finally {
+      await page.context().setOffline(true);
+      await page.request.delete(`${api}/rename-old`);
+      await page.request.delete(`${api}/rename-new`);
+    }
+  });
+
+  // The browser asks 'Leave site?' for the unsaved file, and the answer can take longer than the save's limit.
+  test('a tab closed just before the browser asks to leave stays closed', async ({
+    page,
+    baseURL,
+    tmpPath
+  }) => {
+    const tabs = async () => {
+      const saved = await page.request.get(
+        `${baseURL}/lab/api/workspaces/default`
+      );
+      const { data } = await saved.json();
+      return Object.keys(data).filter(key => key.startsWith('server-proxy:'));
+    };
+    const path = `${tmpPath}/unsaved.txt`;
+    await page.contents.uploadContent('text', 'text', path);
+    await page.evaluate(
+      path =>
+        (window as any).jupyterapp.commands.execute('docmanager:open', {
+          path
+        }),
+      path
+    );
+    await page.locator('.jp-FileEditor .cm-content').click();
+    await page.keyboard.type('unsaved');
+    await openProxy(page, baseURL, 'Asked one');
+    await expect.poll(tabs).toHaveLength(1);
+
+    const asked = page.waitForEvent('dialog');
+    await closeTab(page, 'Asked one');
+    await page.close({ runBeforeUnload: true });
+    const question = await asked;
+    // The save is at the server while the question is open.
+    await expect.poll(tabs).toEqual([]);
+    const closed = page.waitForEvent('close');
+    await question.accept();
+    await closed;
   });
 });

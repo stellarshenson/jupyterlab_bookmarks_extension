@@ -24,6 +24,7 @@ export const test = galataTest.extend({
     if (mockSettings) {
       await mockWriteRoute(page);
     }
+    await replaceWorkspaceRoute(page);
     await use(page);
     await page.context().setOffline(true);
   }
@@ -59,6 +60,20 @@ async function mockWriteRoute(page: IJupyterLabPageFixture): Promise<void> {
     await (status ? route.fulfill({ status }) : route.abort()).catch(
       () => undefined
     );
+  });
+}
+
+/** The server replaces the saved workspace on each save; Galata's mock merges into it, so a removed key stays. */
+async function replaceWorkspaceRoute(
+  page: IJupyterLabPageFixture
+): Promise<void> {
+  let saved: unknown;
+  await page.route('**/lab/api/workspaces/*', route => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    }
+    return saved ? route.fulfill({ json: saved }) : route.fallback();
   });
 }
 

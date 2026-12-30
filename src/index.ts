@@ -3,6 +3,7 @@ import {
   JupyterFrontEnd,
   JupyterFrontEndPlugin
 } from '@jupyterlab/application';
+import { IWindowResolver } from '@jupyterlab/apputils';
 import { IDocumentManager } from '@jupyterlab/docmanager';
 import { ISettingRegistry } from '@jupyterlab/settingregistry';
 import { IStateDB } from '@jupyterlab/statedb';
@@ -18,6 +19,7 @@ import { LastPresentStore } from './panel/last_present';
 import { addTabDrop } from './panel/tab_drop';
 import { followFrameLoads, followProxyOpens } from './recent/proxy_feed';
 import { RecentProxyStore } from './recent/recent';
+import { saveOnLeave } from './recent/save_on_leave';
 import { TerminalSnapshot } from './session/terminal_snapshot';
 import { addTabMenu } from './tab_menu';
 
@@ -31,14 +33,15 @@ const plugin: JupyterFrontEndPlugin<void> = {
     'Bookmarks side panel for web pages, files and terminal sessions, in folders, with tab menu actions',
   autoStart: true,
   requires: [ISettingRegistry, IDocumentManager, IStateDB],
-  optional: [ILayoutRestorer, ITranslator],
+  optional: [ILayoutRestorer, ITranslator, IWindowResolver],
   activate: async (
     app: JupyterFrontEnd,
     registry: ISettingRegistry,
     docManager: IDocumentManager,
     state: IStateDB,
     restorer: ILayoutRestorer | null,
-    translator: ITranslator | null
+    translator: ITranslator | null,
+    resolver: IWindowResolver | null
   ) => {
     const trans = (translator ?? nullTranslator).load(
       'jupyterlab_bookmarks_manager_extension'
@@ -74,6 +77,9 @@ const plugin: JupyterFrontEndPlugin<void> = {
     // after every plugin has activated, so awaiting it inside activate would deadlock the start.
     followProxyOpens(app, recent, store);
     followFrameLoads(recent, store, serverSettings.baseUrl);
+    if (resolver) {
+      saveOnLeave(app, state, recent, resolver);
+    }
     app.shell.add(panel, 'left', { rank: 600, type: 'Bookmarks' });
     restorer?.add(panel, panel.id);
     addCommands(app, store, recent, trans);

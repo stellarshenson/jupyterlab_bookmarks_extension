@@ -560,6 +560,22 @@ Webpage bookmarks: the tab, URL and favicon of a bookmarked page
   - root-cause: 2026-12-20T11:17:14Z @kj the tab icon added for DEF-LINK-76-TAB-FAVICON checks the stored text with capIcon only; the rows also replace an image that fails to load (DEF-PROXY-64-BROKEN-ICON)
   - log: 2026-12-20T11:17:14Z @kj added
   - log: 2026-12-20T12:06:05Z @kj closed
+- [-] `DEF-LINK-83-REOPEN-FAVICON` **Bookmark tab reopened shows link icon** - MINOR; After opening the AWS bridge from Proxy, adding the tab as a bookmark and opening it from Links, the tab shows the generic link icon while the row shows the favicon. The stored favicon is a base64 SVG and the Proxy-opened tab showed it.
+  - root-cause: 2026-12-26T12:32:07Z @kj the running lab served 1.0.31 from the container image built 2026-12-20 01:04; the 1.0.36 install was lost when the container restarted 2026-12-22 16:15
+  - test-tags: MANUAL
+  - repro: open AWS Authentication Bridge from Proxy, Add Tab to Bookmarks, close the tab, click its Links row
+  - log: 2026-12-26T12:28:00Z @kj added
+  - log: 2026-12-26T12:32:01Z @kj edited test-tags added "MANUAL"
+  - log: 2026-12-26T12:32:07Z @kj rejected: rejected: not a code defect - the lab served 1.0.31 from the container image built before the 1.0.36 release; reinstalled the 1.0.36 wheel and reloaded the lab; the stored SVG favicon draws on 1.0.36
+- [x] `DEF-LINK-84-RELOAD-PAGE` **No Reload Page on a tab opened from Links** - MEDIUM; A page opened by a click on its Links row has no Reload Page in the tab's right-click menu; the page cannot be reloaded without closing the tab
+  - evidence: links.spec.ts 'Reload Page reloads the page of the tab a click opens' red on 1.0.36 and green on the fix; verifier: Reload Page on 4 of 4 tabs; final gate 1.0.43 Galata 220 of 220
+  - related: ACC-LINK-166-RELOAD-PAGE
+  - root-cause: 2026-12-30T04:54:54Z @kj jupyterlab_vscode_icons_extension owns Reload Page; on a tab with an icon it needs the iframe directly in the tab's widget; openLink always sets an icon and wraps the IFrame in a MainAreaWidget, one level deeper
+  - repro: click a Links row of a page on the lab's origin, right-click its tab: no Reload Page
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-30T04:54:00Z @kj added
+  - log: 2026-12-30T06:59:19Z @kj first fix, iframe as the tab's content, rejected by review: activating the tab focused the page, lab shortcuts stopped; second fix sets the icon after the shell adds the tab
+  - log: 2026-12-30T13:55:09Z @kj closed: fixed: openLink adds the tab without an icon and sets its icon after the shell adds it; jupyterlab_vscode_icons_extension offers Reload Page
 
 ## Accessibility `ARIA`
 
@@ -718,4 +734,22 @@ The Proxy section of the panel, its tap and its popup
   - root-cause: 2026-12-20T11:17:14Z @kj openRecent calls classifyTab with a context reader that always returns undefined, so a document tab is read as a web tab
   - log: 2026-12-20T11:17:14Z @kj added
   - log: 2026-12-20T12:06:06Z @kj closed
+- [x] `DEF-PROXY-85-CLEAR-RELOAD` **Clear test finds the Proxy rows again after a reload** - MINOR; after Clear, both tabs closed and the empty list saved, a lab reload sometimes shows both rows again: 3 of 22 runs under load; cause unknown, product or test
+  - evidence: helpers.ts replaces the mocked workspace on a save; Clear test 3 of 3 red before, 8 of 8 green after and 8 of 8 by the verifier; recent, proxy-new-favicon, tabmark specs 41 passed (tmp/workflows/recent-clear-reload/fix-verify-specs.log)
+  - root-cause: 2026-12-30T07:03:28Z @kj test only: Galata's workspace mock merges each save into the old data, so the state keys of closed proxy tabs stay; after the reload jupyter-server-proxy reopens both pages and Proxy lists them; the real server replaces the data, 0 rows in 6 of 6 runs
+  - repro: repeat recent.spec.ts 'the Clear control empties the list after the confirmation' 20 times under load
+  - test-tags: FUNCTIONAL
+  - log: 2026-12-30T06:18:37Z @kj added
+  - log: 2026-12-30T07:03:28Z @kj amended title "Cleared Proxy rows are back after a reload" -> "Clear test finds the Proxy rows again after a reload"
+  - log: 2026-12-30T07:03:28Z @kj edited severity "MEDIUM" -> "MINOR"
+  - log: 2026-12-30T07:32:35Z @kj closed
+- [x] `DEF-PROXY-86-FAST-REFRESH` **Cleared Proxy rows return after an immediate refresh** - MEDIUM; Clear Proxy, close its tabs, refresh the browser within 500 ms: the tabs and the rows are back
+  - evidence: recent.spec.ts 'on the real workspace' tests pass on 1.0.43; verifier: Clear or Remove then refresh or close 40 of 40, 3 s at 'Leave site?' 40 of 40, resets and renames keep their effect; final gate Galata 220 of 220
+  - related: ACC-RECENT-167-REFRESH-KEEPS
+  - repro: open a proxy page, Clear Proxy, close its tab, refresh within 500 ms
+  - test-tags: FUNCTIONAL
+  - root-cause: 2026-12-30T07:09:07Z @kj JupyterLab saves the workspace state 500 ms after its last change and saves nothing when the page is left, so the server keeps the old list, watermark and tab keys
+  - log: 2026-12-30T07:09:07Z @kj added
+  - log: 2026-12-30T11:52:03Z @kj first fix (1.0.42, on pagehide) failed the review: with an unsaved file, time at the Leave site question counts towards its 1000 ms limit, rows returned in 6 of 18 runs; second fix decides on beforeunload
+  - log: 2026-12-30T13:55:09Z @kj closed: fixed: saveOnLeave sends the due workspace save on beforeunload when a Proxy row was removed or a tab closed within 1000 ms
 
