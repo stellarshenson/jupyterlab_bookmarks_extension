@@ -2,6 +2,13 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.44] - 2026-12-30
+
+### Fixed
+
+- A page opened from a Links row shows Reload Page in its tab's context menu when the VS Code icons extension (`jupyterlab_vscode_icons_extension`) is installed, and choosing it reloads the page in that tab, keeping its icon, label and ribbon
+- After Clear Proxy or Remove from Proxy, a browser refresh or closing the browser tab at once keeps the list and the tabs as they were changed
+
 ## [1.0.36] - 2026-12-20
 
 ### Changed
