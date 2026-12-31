@@ -420,3 +420,6 @@ This journal tracks substantive work on documents, diagrams, and documentation c
 
 139. **Task - Release 1.0.47** (v1.0.47): ships Copy in the row context menu, ACC-COPY-168 to 176<br>
     **Result**: First release with the Context Copy feature of entries 137 and 138: `src/commands.ts` adds the `copy` command with `copyIcon` on Links, Files, Sessions and Proxy rows, writing with `Clipboard.copyToSystem`; `recipeLine` in `src/session/shell_quote.ts` builds the Sessions line `cd '<cwd>' && export K='v' ...; <command>`. README Features has the Copy bullet; CHANGELOG section 1.0.47 added. Source equals reviewed 1.0.46: Jest 24 suites 220 tests, pytest 145, auth gate, Galata 230 of 230 in one run, lint 0. 0 open criteria, 0 open defects.
+
+140. **Task - Release 1.0.48** (v1.0.48): empty release; nothing changed since 1.0.47<br>
+    **Result**: The owner ran the release with the tree clean at 10718a4 and no source change since 1.0.47: the patch version moves to 1.0.48 with no new feature, fix or changelog item. `make publish` ran the suite on the same tree: Jest 24 suites 220 tests, pytest 145, authentication gate, lint 0. 0 open criteria, 0 open defects.

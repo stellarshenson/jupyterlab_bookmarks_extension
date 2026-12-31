@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.48] - 2026-12-31
+
+### Changed
+
+- No content change from 1.0.47
+
 ## [1.0.47] - 2026-12-31
 
 ### Added
