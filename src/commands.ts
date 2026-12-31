@@ -1,7 +1,12 @@
 import { JupyterFrontEnd } from '@jupyterlab/application';
-import { InputDialog, showDialog } from '@jupyterlab/apputils';
+import { Clipboard, InputDialog, showDialog } from '@jupyterlab/apputils';
 import { TranslationBundle } from '@jupyterlab/translation';
-import { deleteIcon, editIcon, newFolderIcon } from '@jupyterlab/ui-components';
+import {
+  copyIcon,
+  deleteIcon,
+  editIcon,
+  newFolderIcon
+} from '@jupyterlab/ui-components';
 import { UUID } from '@lumino/coreutils';
 import { editFile } from './dialogs/edit_file';
 import { editLink } from './dialogs/edit_link';
@@ -9,7 +14,7 @@ import { editSession } from './dialogs/edit_session';
 import { dangerButtons } from './dialogs/form';
 import { bookmarksIcon, eraserIcon } from './icons';
 import { storeFavicon } from './link/favicon';
-import { toStoredUrl } from './link/link_url';
+import { toAbsoluteUrl, toStoredUrl } from './link/link_url';
 import { BookmarkStore } from './model/store';
 import {
   addNode,
@@ -20,9 +25,11 @@ import {
 } from './model/tree';
 import { ILink, Node, SectionKey } from './model/types';
 import { IRecentProxyEntry, RecentProxyStore } from './recent/recent';
+import { recipeLine } from './session/shell_quote';
 
 export namespace CommandIds {
   export const toggleTab = 'jupyterlab_bookmarks_manager_extension:toggle-tab';
+  export const copy = 'jupyterlab_bookmarks_manager_extension:copy';
   export const edit = 'jupyterlab_bookmarks_manager_extension:edit';
   export const remove = 'jupyterlab_bookmarks_manager_extension:remove';
   export const newBookmark =
@@ -69,7 +76,7 @@ function blank(section: SectionKey): Node {
   }
 }
 
-/** The panel's commands and the row context menu: Edit and Remove on bookmarks, Rename and Delete on folders, Add to Bookmarks and Remove from Proxy on Proxy section pages. */
+/** The panel's commands and the row context menu: Copy, Edit and Remove on bookmarks, Rename and Delete on folders, Copy, Add to Bookmarks and Remove from Proxy on Proxy section pages. */
 export function addCommands(
   app: JupyterFrontEnd,
   store: BookmarkStore,
@@ -118,6 +125,31 @@ export function addCommands(
       case 'session':
         await editSession(store, node, trans);
         break;
+    }
+  };
+
+  /** The text Copy puts on the clipboard for the right-clicked row; a folder copies nothing. */
+  const copyText = (): string | undefined => {
+    const entry = recentTarget();
+    if (entry) {
+      return entry.url;
+    }
+    const hit = target();
+    if (!hit) {
+      return undefined;
+    }
+    switch (hit.node.kind) {
+      case 'link':
+        return toAbsoluteUrl(
+          hit.node.url,
+          app.serviceManager.serverSettings.baseUrl
+        );
+      case 'file':
+        return hit.node.path;
+      case 'session':
+        return recipeLine(hit.node.cwd, hit.node.env, hit.node.command);
+      case 'folder':
+        return undefined;
     }
   };
 
@@ -199,6 +231,18 @@ export function addCommands(
     }
   });
 
+  commands.addCommand(CommandIds.copy, {
+    label: trans.__('Copy'),
+    icon: copyIcon,
+    describedBy: NO_ARGS,
+    execute: () => {
+      const text = copyText();
+      if (text) {
+        Clipboard.copyToSystem(text);
+      }
+    }
+  });
+
   commands.addCommand(CommandIds.edit, {
     label: trans.__('Edit Bookmark...'),
     icon: editIcon,
@@ -266,13 +310,20 @@ export function addCommands(
   });
 
   // The destructive entry is last, below a separator: the owner ruled Remove from Proxy destructive (2026-11-05).
-  for (const [selector, first, last] of [
-    [BOOKMARK_ROW, CommandIds.edit, CommandIds.remove],
-    [FOLDER_ROW, CommandIds.renameFolder, CommandIds.deleteFolder],
-    [RECENT_ROW, CommandIds.addRecent, CommandIds.removeRecent]
-  ]) {
-    contextMenu.addItem({ command: first, selector, rank: 1 });
-    contextMenu.addItem({ type: 'separator', selector, rank: 2 });
-    contextMenu.addItem({ command: last, selector, rank: 3 });
+  const entries: [string, string[], string][] = [
+    [BOOKMARK_ROW, [CommandIds.copy, CommandIds.edit], CommandIds.remove],
+    [FOLDER_ROW, [CommandIds.renameFolder], CommandIds.deleteFolder],
+    [
+      RECENT_ROW,
+      [CommandIds.copy, CommandIds.addRecent],
+      CommandIds.removeRecent
+    ]
+  ];
+  for (const [selector, upper, last] of entries) {
+    upper.forEach((command, index) =>
+      contextMenu.addItem({ command, selector, rank: index + 1 })
+    );
+    contextMenu.addItem({ type: 'separator', selector, rank: 3 });
+    contextMenu.addItem({ command: last, selector, rank: 4 });
   }
 }

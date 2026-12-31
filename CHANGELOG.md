@@ -2,6 +2,12 @@
 
 <!-- <START NEW CHANGELOG ENTRY> -->
 
+## [1.0.47] - 2026-12-31
+
+### Added
+
+- Copy in the context menu of a Links, Files or Sessions bookmark row and of a Proxy row puts the link's address, the file's path, the session's recipe line or the Proxy page's address on the clipboard; a folder row has no Copy entry
+
 ## [1.0.44] - 2026-12-30
 
 ### Fixed

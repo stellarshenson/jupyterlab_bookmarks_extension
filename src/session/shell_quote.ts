@@ -26,6 +26,18 @@ export function exportLine(
     .join('; ');
 }
 
+/** The session's recipe line: `cd '<cwd>' && export K='v' ...; <command>`; an empty part is left out. */
+export function recipeLine(
+  cwd: string,
+  env: Record<string, string>,
+  command: string
+): string {
+  const line = exportLine(env, command);
+  return [cwd ? `cd ${shellQuote(cwd)}` : '', line]
+    .filter(Boolean)
+    .join(' && ');
+}
+
 /** `KEY=VALUE` lines to variables; blank lines are skipped, and any invalid or excluded line gives null. */
 export function parseEnvLines(text: string): Record<string, string> | null {
   const env: Record<string, string> = {};

@@ -1264,3 +1264,82 @@ A command line that adds bookmarks to the settings file the panel reads
   - log: 2026-12-11T09:54:55Z @kj added
   - log: 2026-12-11T10:11:02Z @kj closed
 
+## Context Copy `COPY`
+
+The Copy entry of the row context menu: a link's address, a file's path, a session's recipe line and a Proxy page's address
+
+- log: 2026-12-30T21:38:58Z @kj category created
+
+- [x] `ACC-COPY-168-MENU` **Copy on bookmark and Proxy rows** - HIGH; a Links, Files or Sessions bookmark row and a Proxy row each show a Copy entry in their context menu, above the separator and the destructive entry
+  - evidence: Galata copy.spec.ts "Copy is first in the Links, Files and Sessions row menus, above the separator" and "Copy is first in a Proxy row menu and copies the page address" passed; tree.spec.ts icon(copy) and recent.spec.ts menu order passed; 64 targeted Galata passed
+  - mechanism: 2026-12-30T23:15:28Z @kj the copy command is bound with contextMenu.addItem on BOOKMARK_ROW and RECENT_ROW in the upper group, above the separator rank; every entry carries copyIcon
+  - test-tags: FUNCTIONAL
+  - test: Galata right-click a row of Links, Files, Sessions and Proxy; assert a Copy entry above the separator
+  - log: 2026-12-30T21:38:58Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:35Z @kj closed
+- [x] `ACC-COPY-169-FOLDER` **Edge: no Copy on a folder row** - LOW; a folder row's context menu shows no Copy entry
+  - evidence: Galata copy.spec.ts "a folder row has no Copy entry" passed: Rename Folder... shown on folder rows Apps and Notes, Copy menuitem count 0; 64 targeted Galata passed
+  - mechanism: 2026-12-30T23:15:29Z @kj FOLDER_ROW registers only rename-folder, the separator and delete-folder; copy is never added to that selector
+  - test-tags: FUNCTIONAL
+  - test: Galata right-click a folder row; assert no Copy entry
+  - log: 2026-12-30T21:39:01Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:35Z @kj closed
+- [x] `ACC-COPY-170-LINK` **Links Copy copies the address** - HIGH; Copy on a Links row puts on the clipboard the link's absolute address, the same URL its tooltip shows and a click opens
+  - evidence: Galata copy.spec.ts "Copy on a Links row copies the absolute URL its tooltip shows" passed: Docs tooltip https://example.com/docs/ and clipboard readText returned https://example.com/docs/
+  - mechanism: 2026-12-30T23:15:29Z @kj copyText resolves a link with toAbsoluteUrl(node.url, baseUrl), the same absolute URL renderRow uses for the row tooltip and openLink opens
+  - test-tags: FUNCTIONAL
+  - test: Galata right-click a Links row, click Copy, read the clipboard; assert the absolute URL
+  - log: 2026-12-30T21:39:01Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:35Z @kj closed
+- [x] `ACC-COPY-171-REL-LINK` **Edge: relative lab link copies its absolute URL** - MEDIUM; a link stored relative to the lab base URL, or as a path on the lab origin, copies the absolute URL a click opens, not the stored relative path
+  - evidence: Galata copy.spec.ts "Copy on a relative or lab-path link copies the absolute URL" passed: mlflow/ copied as http://localhost:19120/mlflow/, /lab/tree/notes as http://localhost:19120/lab/tree/notes
+  - mechanism: 2026-12-30T23:15:29Z @kj toAbsoluteUrl resolves a link stored relative to the lab base URL, or an absolute path on the lab origin, against the server base URL
+  - test-tags: FUNCTIONAL
+  - test: Galata copy a Links row stored relative to the base URL; assert the clipboard holds the absolute URL
+  - log: 2026-12-30T21:39:01Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:35Z @kj closed
+- [x] `ACC-COPY-172-FILE` **Files Copy copies the path** - HIGH; Copy on a Files row puts on the clipboard the bookmark's path relative to the Jupyter server root, as the Location field of its edit dialog shows
+  - evidence: Galata copy.spec.ts "Copy on a Files row copies the path relative to the server root" passed: clipboard readText returned notes/a.txt for a.txt and b.txt for b.txt
+  - mechanism: 2026-12-30T23:15:29Z @kj copyText copies node.path for a file bookmark, the server-relative path the bookmark holds and the Location field shows
+  - test-tags: FUNCTIONAL
+  - test: Galata right-click a Files row, click Copy, read the clipboard; assert the server-relative path
+  - log: 2026-12-30T21:39:01Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:35Z @kj closed
+- [x] `ACC-COPY-173-SESSION` **Sessions Copy copies the recipe line** - HIGH; Copy on a Sessions row puts the shell recipe line on the clipboard: `cd '<cwd>' && export K='v' ...; <command>`, the line the bookmark types into its terminal prefixed by `cd` to its working directory, so pasting it starts the same session in another terminal
+  - evidence: Galata copy.spec.ts "Copy on a Sessions row copies the shell recipe line" and Jest shell_quote.spec.ts "recipeLine prefixes the export line with cd to the cwd" passed: cd '/home/lab/work' && export K='v'; python train.py
+  - mechanism: 2026-12-30T23:15:29Z @kj recipeLine in session/shell_quote.ts joins cd shellQuote(cwd) and exportLine(env, command) with && ; Clipboard.copyToSystem writes the line in the menu click gesture
+  - test-tags: UNIT, FUNCTIONAL
+  - test: Galata copy a Sessions row with cwd, command and environment; assert the clipboard holds cd '<cwd>' && export K='v'; <command>
+  - log: 2026-12-30T21:39:04Z @kj added
+  - log: 2026-12-30T23:15:24Z @kj edited test-tags added "UNIT, FUNCTIONAL"
+  - log: 2026-12-30T23:15:36Z @kj closed
+- [x] `ACC-COPY-174-EMPTY-PARTS` **Edge: empty recipe parts left out** - MEDIUM; a session with no environment copies `cd '<cwd>' && <command>`; one with no command copies `cd '<cwd>' && export K='v' ...`; one with neither copies `cd '<cwd>'`; one with no working directory leaves out the `cd` part
+  - evidence: Galata copy.spec.ts "Copy on a Sessions row leaves out empty recipe parts" and Jest "recipeLine leaves out an empty part" passed: no env cd '/tmp' && sleep 300; no command cd '/tmp' && export K='v'; neither cd '/tmp'; no cwd export K='v'; sleep 300
+  - mechanism: 2026-12-30T23:15:30Z @kj recipeLine filters out an empty cd part and an empty recipe before joining; exportLine already leaves out an empty environment or command
+  - test-tags: UNIT, FUNCTIONAL
+  - test: Galata copy Sessions rows with no environment, no command, neither, and no cwd; assert the omitted parts
+  - log: 2026-12-30T21:39:04Z @kj added
+  - log: 2026-12-30T23:15:25Z @kj edited test-tags added "UNIT, FUNCTIONAL"
+  - log: 2026-12-30T23:15:36Z @kj closed
+- [x] `ACC-COPY-175-QUOTING` **Edge: recipe values with spaces and quotes** - MEDIUM; the working directory is single-quoted like an environment value, so a space, a `$` or a single quote in either survives the paste
+  - evidence: Galata copy.spec.ts "Copy on a Sessions row single-quotes spaces, $ and single quotes" and Jest "recipeLine single-quotes spaces, $ and single quotes in cwd and env values" passed with identical output for cwd /tmp/a b'$c and env it's $HOME
+  - mechanism: 2026-12-30T23:15:30Z @kj recipeLine wraps cwd and each environment value in shellQuote, which single-quotes the text and replaces an inner single quote with its escaped form
+  - test-tags: UNIT, FUNCTIONAL
+  - test: Galata copy a Sessions row whose cwd and environment value hold a space and a single quote; assert the single-quoted line
+  - log: 2026-12-30T21:39:04Z @kj added
+  - log: 2026-12-30T23:15:25Z @kj edited test-tags added "UNIT, FUNCTIONAL"
+  - log: 2026-12-30T23:15:36Z @kj closed
+- [x] `ACC-COPY-176-PROXY` **Proxy Copy copies the page address** - HIGH; Copy on a Proxy row puts on the clipboard the page address the row holds, the address a click on the row reopens; after another page renames the row, Copy still copies that address, not the naming page's URL
+  - evidence: Galata copy.spec.ts "Copy is first in a Proxy row menu and copies the page address" and "Copy on a Proxy row keeps copying the held address after another page renames the row" passed: beta row clipboard held http://localhost:19120/proxy/19130/alpha/
+  - mechanism: 2026-12-30T23:15:30Z @kj copyText runs recentTarget() first and copies entry.url, the held page address; it never reads entry.namedBy
+  - test-tags: FUNCTIONAL
+  - test: Galata right-click a Proxy row, click Copy, read the clipboard; assert the row's page address
+  - log: 2026-12-30T21:39:05Z @kj added
+  - log: 2026-12-30T23:15:25Z @kj edited test-tags added "FUNCTIONAL"
+  - log: 2026-12-30T23:15:36Z @kj closed
+

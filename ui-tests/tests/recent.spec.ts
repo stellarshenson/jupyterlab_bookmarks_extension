@@ -247,7 +247,7 @@ test('a row reopens its page, moves to the top and offers its menu', async ({
     'color',
     await tokenColour(removeFromProxy, '--jp-error-color1')
   );
-  // JupyterLab core appends its own disabled "Shift+Right Click for Browser Menu" item after these three; the stylesheet hides it.
+  // JupyterLab core appends its own disabled "Shift+Right Click for Browser Menu" item after these four; the stylesheet hides it.
   const hint = page.locator(
     '.lm-Menu-item[data-command="__internal:context-menu-info"]'
   );
@@ -256,10 +256,14 @@ test('a row reopens its page, moves to the top and offers its menu', async ({
   const menuItems = page.locator('.lm-Menu-content > .lm-Menu-item');
   await expect(menuItems.nth(0)).toHaveAttribute(
     'data-command',
+    'jupyterlab_bookmarks_manager_extension:copy'
+  );
+  await expect(menuItems.nth(1)).toHaveAttribute(
+    'data-command',
     'jupyterlab_bookmarks_manager_extension:add-recent'
   );
-  await expect(menuItems.nth(1)).toHaveAttribute('data-type', 'separator');
-  await expect(menuItems.nth(2)).toHaveAttribute(
+  await expect(menuItems.nth(2)).toHaveAttribute('data-type', 'separator');
+  await expect(menuItems.nth(3)).toHaveAttribute(
     'data-command',
     'jupyterlab_bookmarks_manager_extension:remove-recent'
   );

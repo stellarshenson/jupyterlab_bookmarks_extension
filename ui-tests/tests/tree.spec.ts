@@ -363,8 +363,9 @@ test.describe('tree', () => {
     const errorColour = async (id: string) =>
       tokenColour(item(id), '--jp-error-color1');
 
-    // A bookmark row: Edit and Remove carry icons, and the core hint is hidden.
+    // A bookmark row: Copy, Edit and Remove carry icons, and the core hint is hidden.
     await row(page, 'Docs').click({ button: 'right' });
+    await expect(icon('copy')).toHaveCount(1);
     await expect(icon('edit')).toHaveCount(1);
     await expect(icon('remove')).toHaveCount(1);
     await expect(item('remove').locator('.jp-icon3[fill]').first()).toHaveCSS(
